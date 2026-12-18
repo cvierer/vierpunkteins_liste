@@ -398,6 +398,9 @@ body {
 .kampf-h-spacer--expand {
   width: 100%;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .kampf-list-head {
@@ -632,8 +635,16 @@ body {
   }
 }
 
-/* Spieler: globales Kampf-Einstellungszahnrad nicht anzeigen */
+/* Spieler: obere Kampf-Navigation, Einstellungszahnrad und Nav-Toggle dauerhaft nicht anzeigen */
+html:not(.v4-is-gm) .app-header,
+html:not(.v4-is-gm) .kampf-nav-collapse-toggle,
 html:not(.v4-is-gm) .combat-toolbar--grid > .kampf-settings-gear-host {
+  display: none;
+}
+
+/* GM: ausgeblendete obere Navigation (Liste rutscht nach oben) */
+.app-header[hidden],
+html.v4-nav-collapsed .app-header {
   display: none;
 }
 
@@ -875,6 +886,27 @@ html:not(.v4-is-gm) .combat-toolbar--grid > .kampf-settings-gear-host {
 .init-row-expand-toggle--open .init-row-expand-chev {
   transform: rotate(225deg);
   margin-top: calc(0.06rem * var(--init-ui-scale));
+}
+
+.init-row-expand-toggle.kampf-nav-collapse-toggle {
+  padding: 0;
+  min-height: calc(0.62rem * var(--init-ui-scale));
+}
+
+.init-row-expand-toggle.kampf-nav-collapse-toggle[hidden] {
+  display: none;
+}
+
+/* Gleiches Icon wie Zeilen-Ausklapp-Chevron, um 180 Grad gedreht:
+   eingeklappt (Nav ausgeblendet) -> 225deg (^), aufgeklappt (Nav sichtbar) -> 45deg (v) */
+.init-row-expand-toggle.kampf-nav-collapse-toggle .init-row-expand-chev {
+  transform: rotate(225deg);
+  margin-top: calc(0.06rem * var(--init-ui-scale));
+}
+
+.init-row-expand-toggle.kampf-nav-collapse-toggle.init-row-expand-toggle--open .init-row-expand-chev {
+  transform: rotate(45deg);
+  margin-top: calc(-0.14rem * var(--init-ui-scale));
 }
 
 .init-row-extra-panel {

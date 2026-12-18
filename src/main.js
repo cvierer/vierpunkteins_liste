@@ -3,10 +3,11 @@ import OBR from '@owlbear-rodeo/sdk'
 import { initEditAccess, isGmSync } from './editAccess.js'
 import { initCombatRoom } from './combatRoom.js'
 import { setupCombatControls } from './combatControls.js'
+import { setupNavBarCollapse } from './navBarCollapse.js'
 
 const appRoot = document.querySelector('#app')
 appRoot.innerHTML = `
-  <header class="app-header">
+  <header class="app-header" id="kampf-app-header">
     <div class="combat-bar" data-combat-root>
       <div class="combat-toolbar combat-toolbar--grid">
         <span class="kampf-settings-gear-host" id="kampf-settings-gear-host"></span>
@@ -34,8 +35,21 @@ appRoot.innerHTML = `
   </header>
   <p id="standalone-hint" class="standalone-hint" hidden></p>
   <div class="kampf-list-section">
-    <div class="kampf-list-head" aria-hidden="true">
-      <span class="kampf-h-spacer kampf-h-spacer--expand" aria-hidden="true"></span>
+    <div class="kampf-list-head">
+      <div class="kampf-h-spacer kampf-h-spacer--expand">
+        <button
+          type="button"
+          class="init-row-expand-toggle kampf-nav-collapse-toggle init-row-expand-toggle--open"
+          data-kampf-nav-toggle
+          hidden
+          aria-expanded="true"
+          aria-controls="kampf-app-header"
+          aria-label="Navigation ausblenden"
+          title="Navigation ausblenden"
+        >
+          <span class="init-row-expand-chev" aria-hidden="true"></span>
+        </button>
+      </div>
       <div class="kampf-col-za-group">
         <span class="kampf-col-label kampf-col-label--counter" title="Aktion">Aktion</span>
         <span class="kampf-h-spacer kampf-h-spacer--action-dist" aria-hidden="true"></span>
@@ -85,11 +99,12 @@ if (OBR.isAvailable) {
   OBR.onReady(async () => {
     await initCombatRoom()
     await initEditAccess()
-    const syncViewerChrome = () => {
-      document.documentElement.classList.toggle('v4-is-gm', isGmSync())
-    }
-    syncViewerChrome()
-    OBR.player.onChange(() => syncViewerChrome())
+    const navCollapse = setupNavBarCollapse({
+      header: document.querySelector('#kampf-app-header'),
+      toggleBtn: document.querySelector('[data-kampf-nav-toggle]'),
+      isGm: () => isGmSync(),
+    })
+    OBR.player.onChange(() => navCollapse.syncRole())
     void import('./turnMarkerCleanup.js').then((m) => m.cleanupLegacyTurnMarkers())
     void import('./lhFeature.js')
     void import('./heroExFeature.js')
