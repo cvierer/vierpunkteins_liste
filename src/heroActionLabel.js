@@ -24,9 +24,22 @@ export const TURN_ACTION_LABEL_ID = 'vierpunkteins/turn-action-label'
 export const TURN_ACTION_GLYPH_ID = 'vierpunkteins/turn-action-glyph'
 const TURN_ACTION_LABEL_META = 'vierpunkteins_kampf.turnActionLabel'
 const TURN_ACTION_OVERLAY_IDS = [TURN_ACTION_LABEL_ID, TURN_ACTION_GLYPH_ID]
+/**
+ * Attachment-Verhalten fuer die Sprechblase: POSITION, VISIBLE und DELETE
+ * folgen dem Token nativ in Echtzeit (auch waehrend Spieler ziehen); Rotation,
+ * Skalierung, Sperrstatus und Duplizieren bleiben entkoppelt.
+ * @type {readonly import('@owlbear-rodeo/sdk').AttachmentBehavior[]}
+ */
+export const TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR = Object.freeze([
+  'ROTATION',
+  'SCALE',
+  'LOCKED',
+  'COPY',
+])
 
 const LABEL_EST_HEIGHT = 40
 const LABEL_GAP = 10
+const POSITION_EPSILON_PX = 1
 
 export { KIND_LABEL }
 
@@ -97,13 +110,15 @@ async function resolveLabelPosition(tokenId) {
  * @param {{ x: number, y: number }} position
  * @param {string | null} [heroColor]
  */
-function buildTurnActionLabelItem(kind, tokenItem, position, heroColor) {
+export function buildTurnActionLabelItem(kind, tokenItem, position, heroColor) {
   const style = primaryKindMapStyle(kind, heroColor)
   const ariaName = KIND_LABEL[kind] ?? 'Aktion'
   return buildLabel()
     .id(TURN_ACTION_LABEL_ID)
     .plainText(primaryKindMapSymbol(kind))
     .position(position)
+    .attachedTo(tokenItem.id)
+    .disableAttachmentBehavior([...TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR])
     .fontSize(primaryKindMapFontSize(kind))
     .fontWeight(primaryKindMapFontWeight(kind))
     .textAlign('CENTER')
@@ -127,6 +142,23 @@ function buildTurnActionLabelItem(kind, tokenItem, position, heroColor) {
     .build()
 }
 
+function hasExpectedAttachmentBehavior(item) {
+  const cur = item?.disableAttachmentBehavior
+  if (!Array.isArray(cur)) return false
+  if (cur.length !== TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR.length) {
+    return false
+  }
+  return TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR.every((b) => cur.includes(b))
+}
+
+function isSamePosition(a, b) {
+  if (!a || !b) return false
+  return (
+    Math.abs(Number(a.x) - Number(b.x)) <= POSITION_EPSILON_PX &&
+    Math.abs(Number(a.y) - Number(b.y)) <= POSITION_EPSILON_PX
+  )
+}
+
 let lastOverlayKey = ''
 let lastOverlayOwnerId = ''
 
@@ -146,20 +178,52 @@ async function deleteTurnActionLabelIfPresent(items) {
 
 /**
  * @param {import('@owlbear-rodeo/sdk').Item[]} items
- * @param {{ ownerId: string }} target
+ * @param {{ ownerId: string, phaseLinkId?: string | null }} target
  */
 async function updateTurnActionLabelPositionOnly(items, target) {
   if (!isGmSync()) return
-  if (!items.some((i) => i.id === TURN_ACTION_LABEL_ID)) return
+  const existingBadge = items.find((i) => i.id === TURN_ACTION_LABEL_ID)
+  if (!existingBadge) return
   const tokenItem = tokenItemForLabel(items, target)
   if (!tokenItem) return
+  const meta = tokenItem.metadata?.[TRACKER_ITEM_META_KEY]
+  const kind = resolvePrimaryKindForNav(meta, target.phaseLinkId ?? null)
+  if (!kind || !shouldShowTurnActionMapBadge(kind)) {
+    await refreshTurnActionLabel(items)
+    return
+  }
+  const heroColor = readHeroBgColor(meta)
+  const style = primaryKindMapStyle(kind, heroColor)
+  const needsVisualRefresh =
+    existingBadge.metadata?.turnActionKind !== kind ||
+    existingBadge.style?.backgroundColor !== style.backgroundColor ||
+    existingBadge.text?.fillColor !== style.fillColor
+  if (needsVisualRefresh) {
+    await refreshTurnActionLabel(items)
+    return
+  }
   const position = await resolveLabelPosition(target.ownerId)
   if (!position) return
+  const wantVisible = tokenItem.visible !== false
+  if (
+    existingBadge.attachedTo === tokenItem.id &&
+    hasExpectedAttachmentBehavior(existingBadge) &&
+    isSamePosition(existingBadge.position, position) &&
+    existingBadge.visible === wantVisible &&
+    (existingBadge.rotation ?? 0) === 0
+  ) {
+    return
+  }
   try {
     await OBR.scene.items.updateItems([TURN_ACTION_LABEL_ID], (drafts) => {
       for (const d of drafts) {
         d.position = position
-        d.visible = tokenItem.visible !== false
+        d.attachedTo = tokenItem.id
+        d.disableAttachmentBehavior = [
+          ...TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR,
+        ]
+        d.rotation = 0
+        d.visible = wantVisible
       }
     })
   } catch (e) {
@@ -250,6 +314,10 @@ async function refreshTurnActionLabelInner(itemsIn) {
       await OBR.scene.items.updateItems([TURN_ACTION_LABEL_ID], (drafts) => {
         for (const d of drafts) {
           d.position = labelItem.position
+          d.attachedTo = tokenItem.id
+          d.disableAttachmentBehavior = [
+            ...TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR,
+          ]
           d.visible = labelItem.visible
           d.name = labelItem.name
           d.metadata = labelItem.metadata
