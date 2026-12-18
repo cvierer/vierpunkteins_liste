@@ -243,6 +243,7 @@ import {
   awaitKrPrimarySwitchIdle,
   enqueueKrPrimarySwitchStep,
   getKrPrimarySwitchSessionKey,
+  hasActiveKrPrimarySwitchSessions,
   processKrPrimarySwitchQueue,
   registerKrPrimarySwitchComplete,
 } from './krPrimarySwitchSession.js'
@@ -287,7 +288,7 @@ import {
   storedTriggerIniStepFromPhaseOffsetPositive,
   trackerShowsLhSyntheticRow,
 } from './lhMeta.js'
-import { shouldRemountLhRunningCounter } from './lhNavCounterSync.js'
+import { decideLhCounterNavAction } from './lhNavCounterSync.js'
 import {
   cancelLh,
   cancelLhAndRestoreHeroCombatDefault,
@@ -775,34 +776,20 @@ function remountOrPatchLhCounterInRow(
   item,
   combatRound
 ) {
-  const st = readLhState(trackerMeta)
-  const lhActiveNow = st.max > 0 && isLhActive(trackerMeta)
+  if (hasActiveKrPrimarySwitchSessions()) return
+
+  const phaseLinkId = li.getAttribute('data-phase-link-id')
+  if (phaseLinkId === LH_DONE_STEP_ID) return
 
   const lhCol = li.querySelector('.init-col-lh')
-  const counterInput = li.querySelector('.init-lh-counter__value')
-  const hasReadOnlyCounter =
-    counterInput instanceof HTMLInputElement && counterInput.readOnly
-
-  // L.H. nicht (mehr) aktiv (z. B. nach Abbruch via rotem X): ein veraltetes
-  // Running-Widget (rotes X / n-max) muss neu aufgebaut werden, sonst bleibt es
-  // sichtbar stehen. Sonst nur Pie/Bruch patchen bzw. nichts tun.
-  const staleRunningCounter = !lhActiveNow && Boolean(lhCol) && hasReadOnlyCounter
-  if (!lhActiveNow && !staleRunningCounter) {
-    if (st.max > 0) patchLhNavVisualsInRow(li, trackerMeta, combatRound)
-    return
-  }
-
   if (!lhCol) {
-    patchLhNavVisualsInRow(li, trackerMeta, combatRound)
+    if (readLhState(trackerMeta).max > 0) {
+      patchLhNavVisualsInRow(li, trackerMeta, combatRound)
+    }
     return
   }
-
-  const needsRemount = staleRunningCounter
-    ? true
-    : shouldRemountLhRunningCounter(trackerMeta, hasReadOnlyCounter)
 
   const combat = getCombat()
-  const phaseLinkId = li.getAttribute('data-phase-link-id')
   const isPhaseRow = li.classList.contains('init-row--phase')
   let zaoSlotOverride = null
   let hideAbw = false
@@ -826,7 +813,44 @@ function remountOrPatchLhCounterInRow(
     ) && combat.currentTurnSubStep !== 'reaction'
   const canEdit = item ? canEditSceneItem(item) : false
 
-  if (needsRemount) {
+  const isSetupKindLh = isPhaseRow
+    ? Boolean(zaoSlotOverride)
+    : readKrFirstSlotKind(trackerMeta) === 'lh'
+  const suppressedByLhEnd =
+    !isPhaseRow &&
+    isLhActive(trackerMeta) &&
+    Boolean(
+      visibleLhEndLinkForOwner(
+        trackerMeta,
+        navRenderCtx.visibilityCtxForRender,
+        ownerItemId
+      )
+    )
+
+  const counterInput = lhCol.querySelector('.init-lh-counter__value')
+  const hasCounter = Boolean(lhCol.querySelector('.init-lh-counter'))
+  const hasReadOnlyCounter =
+    counterInput instanceof HTMLInputElement && counterInput.readOnly
+  const hasPlayBtn = Boolean(
+    lhCol.querySelector('.init-lh-counter__action-btn--play')
+  )
+  const hasAbortBtn = Boolean(
+    lhCol.querySelector('.init-lh-counter__action-btn--abort')
+  )
+
+  const action = decideLhCounterNavAction({
+    trackerMeta,
+    isSetupKindLh,
+    canEdit,
+    primaryLadungAllowed,
+    hasCounter,
+    hasReadOnlyCounter,
+    hasPlayBtn,
+    hasAbortBtn,
+    suppressedByLhEnd,
+  })
+
+  if (action === 'remount') {
     syncLhAbwContainer(lhCol, ownerItemId, trackerMeta, {
       zaoSlotOverride,
       hideAbw,
@@ -835,7 +859,7 @@ function remountOrPatchLhCounterInRow(
       combatRound,
       visibilityCtx: navRenderCtx.visibilityCtxForRender,
     })
-  } else {
+  } else if (action === 'patch') {
     patchLhNavVisualsInRow(li, trackerMeta, combatRound)
   }
 }
@@ -1119,7 +1143,7 @@ export function syncListNavFromCombat(listRoot, items, opts = {}) {
     syncListNavHighlightFromCombat(listRoot, getCombat(), opts)
   }
 
-  if (sceneHasLhContext(items)) {
+  if (sceneHasLhContext(items) || listRoot?.querySelector('.init-lh-counter')) {
     syncLhNavFractionsInList(listRoot, items)
   }
 
@@ -2222,21 +2246,52 @@ function appendKrPrimarySplitCell(
   const switchEls = { shell, main, exec, icon, prevBtn, nextBtn, switchCol }
   shell.dataset.krSwitchKey = switchSessionKey
 
-  const refreshLhAbwAfterKind = (metaForLh) => {
+  const buildLiveVisualCtx = () => {
+    const combatNow = getCombat()
+    const liveCombatRound = combatNow.started ? combatNow.round : null
+    const livePla = livePrimaryLadungAllowed(
+      ownerItemId,
+      isZaoSlot ? linkIdForSwitch : null
+    )
+    return {
+      ...visualCtx,
+      primaryLadungAllowed: livePla,
+      phaseRowActive: livePla || boundaryAsActiveVisual,
+      combatRound: liveCombatRound,
+    }
+  }
+
+  const refreshLhAbwAfterKind = (metaForLh, kindOverride = null) => {
     if (!lhSyncOpts?.lhContainer) return
+    const combatNow = getCombat()
+    const liveCombatRound = combatNow.started ? combatNow.round : null
+    const livePla = livePrimaryLadungAllowed(
+      ownerItemId,
+      isZaoSlot ? linkIdForSwitch : null
+    )
     // Override frisch aus dem aktualisierten Meta lesen — sonst zeigt der
     // 2.AO-L.H.-Container nach dem Cycle weiter den alten Slot-Kind (die
     // mount-time-Closure-Variable zaoSlotOverride ist da bereits veraltet).
     const freshZaoOverride =
       isZaoSlot && linkIdForSwitch
-        ? { ...readZaoSlot(metaForLh, linkIdForSwitch), linkId: linkIdForSwitch }
+        ? {
+            ...readZaoSlot(metaForLh, linkIdForSwitch),
+            ...(kindOverride
+              ? { kind: kindOverride, marks: kindOverride === 'uo' ? 0 : 1 }
+              : {}),
+            linkId: linkIdForSwitch,
+          }
         : null
-    syncLhAbwContainer(lhSyncOpts.lhContainer, ownerItemId, metaForLh, {
+    const effectiveMeta =
+      !isZaoSlot && kindOverride
+        ? { ...(metaForLh || {}), [KR_FIRST_SLOT_KIND]: kindOverride }
+        : metaForLh
+    syncLhAbwContainer(lhSyncOpts.lhContainer, ownerItemId, effectiveMeta, {
       zaoSlotOverride: freshZaoOverride ?? lhSyncOpts.zaoSlotOverride ?? null,
       hideAbw: lhSyncOpts.hideAbw ?? false,
       canEdit,
-      primaryLadungAllowed,
-      combatRound,
+      primaryLadungAllowed: livePla,
+      combatRound: liveCombatRound,
       visibilityCtx: navRenderCtx.visibilityCtxForRender,
     })
   }
@@ -2258,6 +2313,7 @@ function appendKrPrimarySplitCell(
   }
 
   const rollbackSwitchVisual = async () => {
+    const liveVisualCtx = buildLiveVisualCtx()
     try {
       const freshItems = await OBR.scene.items.getItems([ownerItemId])
       const metaRollback =
@@ -2268,12 +2324,12 @@ function appendKrPrimarySplitCell(
         switchEls,
         actualKind,
         metaRollback,
-        visualCtx
+        liveVisualCtx
       )
       refreshLhAbwAfterKind(metaRollback)
     } catch {
       shell.dataset.krSlotKind = kind
-      syncKrPrimaryShellKindVisual(switchEls, kind, trackerMeta, visualCtx)
+      syncKrPrimaryShellKindVisual(switchEls, kind, trackerMeta, liveVisualCtx)
       refreshLhAbwAfterKind(trackerMeta)
     }
   }
@@ -2302,37 +2358,26 @@ function appendKrPrimarySplitCell(
         motherEndBypass: motherEndBypassForSwitch,
       })
       if (result?.applied) {
+        const liveVisualCtx = buildLiveVisualCtx()
         try {
           const afterItems = await OBR.scene.items.getItems([ownerItemId])
           const afterMeta =
             afterItems?.[0]?.metadata?.[TRACKER_ITEM_META_KEY] ?? freshMeta
-          // phaseRowActive live aus dem aktuellen Nav-Zustand ableiten, statt den
-          // beim Mount eingefrorenen visualCtx zu nutzen — sonst bleiben die 2.AO-
-          // Icons nach dem Cycle schwach/grau bis zur naechsten Navigation.
-          const livePla = livePrimaryLadungAllowed(
-            ownerItemId,
-            isZaoSlot ? linkIdForSwitch : null
-          )
-          const liveVisualCtx = {
-            ...visualCtx,
-            primaryLadungAllowed: livePla,
-            phaseRowActive: livePla || boundaryAsActiveVisual,
-          }
           syncKrPrimaryShellKindVisual(
             switchEls,
             result.nextKind,
             afterMeta,
             liveVisualCtx
           )
-          refreshLhAbwAfterKind(afterMeta)
+          refreshLhAbwAfterKind(afterMeta, result.nextKind)
         } catch {
           syncKrPrimaryShellKindVisual(
             switchEls,
             result.nextKind,
             freshMeta,
-            visualCtx
+            liveVisualCtx
           )
-          refreshLhAbwAfterKind(freshMeta)
+          refreshLhAbwAfterKind(freshMeta, result.nextKind)
         }
       }
       return result
@@ -2369,7 +2414,7 @@ function appendKrPrimarySplitCell(
           switchEls,
           afterKind,
           afterMeta,
-          visualCtx
+          buildLiveVisualCtx()
         )
         refreshLhAbwAfterKind(afterMeta)
       } catch {
@@ -2402,8 +2447,9 @@ function appendKrPrimarySplitCell(
           switchEls,
           optimisticKind,
           trackerMeta,
-          visualCtx
+          buildLiveVisualCtx()
         )
+        refreshLhAbwAfterKind(trackerMeta, optimisticKind)
       }
     } catch {
       /* Vorschau optional — bei Fehler still auf den echten Patch warten */
