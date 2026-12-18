@@ -200,6 +200,7 @@ import {
   HERO_EX_WUNDEN_LEGACY,
   HERO_EX_ZUSATZ,
   HERO_EXPAND_BODY_FLUSH,
+  HERO_EXPAND_BODY_SYNC,
   HERO_EXPAND_HAS_PENDING_INPUT,
 } from './heroExMetaKeys.js'
 
@@ -790,7 +791,15 @@ export function mountHeroExpandBlock(
     return configSnap
   }
 
-  const ownerIniNum = readOwnerIniReferenceForMods(meta)
+  let ownerIniNum = readOwnerIniReferenceForMods(meta)
+  const wappenStructureSignature = (defs) =>
+    (Array.isArray(defs) ? defs : [])
+      .filter((d) => d && d.active !== false)
+      .map((d) => `${d.slot}:${d.id}:${d.abbr ?? ''}`)
+      .join('|')
+  const mountedVierbeiner = isVierbeinerTemplateMeta(meta)
+  const mountedWappenSig = wappenStructureSignature(snap.wappenDefs)
+  let inFlightDirectPersistCount = 0
 
   const parseWholeIntFieldString = (raw) => {
     const t = String(raw ?? '').trim()
@@ -5318,44 +5327,71 @@ export function mountHeroExpandBlock(
   heroSnapAccess.persistBasis = persistBasisFromGathered
 
   /** Basis-Snapshot (Meta-Felder) → sichtbare Kästchen inkl. Wundmarken. */
-  const applyHeroSnapshotToInputs = (snap) => {
+  const applyHeroSnapshotToInputs = (snap, { skipEl = null } = {}) => {
     if (!snap || typeof snap !== 'object') return
+    const setRaw = (inp, val) => {
+      if (!(inp instanceof HTMLInputElement) || inp === skipEl) return
+      inp.value = String(val ?? '')
+    }
     const setModInp = (field, inp, raw) => {
-      if (!(inp instanceof HTMLInputElement)) return
+      if (!(inp instanceof HTMLInputElement) || inp === skipEl) return
       inp.value = microDisplayForModField(field, String(raw ?? ''))
     }
     setModInp('at', at.inp, snap.at)
     setModInp('pa', pa.inp, snap.pa)
     setModInp('a', ausw.inp, snap.a)
-    le.inp.value = microDisplayForModField('le', String(snap.le ?? ''))
-    leMaxInp.value = String(snap.leMax ?? '')
+    setModInp('le', le.inp, snap.le)
+    setModInp('leMax', leMaxInp, snap.leMax)
+    setRaw(auMaxInp, snap.auMax)
+    setRaw(aeMaxInp, snap.aeMax)
+    setRaw(keMaxInp, snap.keMax)
     setModInp('ae', ae.inp, snap.ae)
     setModInp('au', au.inp, snap.au)
+    if (showExtraField) {
+      const extraVal =
+        extraField === 'ke'
+          ? snap.ke
+          : extraField === 'gw'
+            ? snap.gw
+            : snap.lo
+      setModInp(extraField, extra.inp, extraVal)
+    }
     setModInp('fk', fk.inp, snap.fk)
     setModInp('gs', gsInp, snap.gs)
     setModInp('ib', ibInp, snap.ib)
     setModInp('be', beInp, snap.be)
-    w6Inp.value = String(snap.w6 ?? '')
+    setRaw(w6Inp, snap.w6)
     setModInp('ws', wsInp, snap.ws)
     setModInp('mr', mrAttr.inp, snap.mr)
     setModInp('ko', koAttr.inp, snap.ko)
-    tpInp.value = microDisplayForModField('tp', String(snap.tp ?? ''))
-    spInp.value = String(snap.sp ?? '')
-    tzInp.value = String(snap.tz ?? '')
-    if (typeof snap.frontal === 'boolean') frontalChk.checked = snap.frontal
+    setModInp('mu', mu.inp, snap.mu)
+    setModInp('kl', kl.inp, snap.kl)
+    setModInp('inn', inn.inp, snap.inn)
+    setModInp('ch', ch.inp, snap.ch)
+    setModInp('ff', ff.inp, snap.ff)
+    setModInp('ge', ge.inp, snap.ge)
+    setModInp('kk', kk.inp, snap.kk)
+    setModInp('tp', tpInp, snap.tp)
+    setRaw(spInp, snap.sp)
+    setRaw(tzInp, snap.tz)
+    if (typeof snap.frontal === 'boolean' && frontalChk !== skipEl) {
+      frontalChk.checked = snap.frontal
+    }
     const zones = snap.hitZones?.zones
     if (zones && typeof zones === 'object') {
       for (const ui of zoneUiMid) {
         const zd = zones[ui.zoneId]
         if (!zd) continue
-        ui.rsInp.value = microDisplayForModField(
-          ui.zoneId,
-          String(zd.rs ?? '')
-        )
+        if (ui.rsInp !== skipEl) {
+          ui.rsInp.value = microDisplayForModField(
+            ui.zoneId,
+            String(zd.rs ?? '')
+          )
+          syncWappenRsFontSize(ui.rsInp)
+        }
         if (typeof ui.setWunden === 'function') {
           ui.setWunden(clampWound(zd.w ?? 0))
         }
-        syncWappenRsFontSize(ui.rsInp)
       }
     }
   }
@@ -5543,9 +5579,64 @@ export function mountHeroExpandBlock(
       )
     }
   }
+  /**
+   * Synchronisiert frische Szene-Meta (z. B. Wunden/LE/Mods durch Spieler oder SL
+   * auf anderem Client) in den offenen, erhaltenen Heldenblock. Gibt `false`
+   * zurück, falls sich die Struktur (Wappen, Zusatzfeld, Rechte, Template)
+   * geändert hat und ein Remount nötig ist.
+   *
+   * @param {Record<string, unknown> | undefined} freshMeta
+   * @param {boolean} [freshCanEdit]
+   * @returns {boolean}
+   */
+  const syncHeroExpandFromRemoteMeta = (freshMeta, freshCanEdit = canEdit) => {
+    if (!(container instanceof HTMLElement) || !root.isConnected) return false
+    if (freshCanEdit !== canEdit) return false
+    if (
+      container[HERO_EXPAND_HAS_PENDING_INPUT] ||
+      inFlightDirectPersistCount > 0
+    ) {
+      return true
+    }
+    if (!freshMeta || typeof freshMeta !== 'object') return true
+    const freshSnap = readHeroExpandSnapshot(freshMeta)
+    if ((freshSnap.extraField ?? 'none') !== extraField) return false
+    if ((freshSnap.showFk !== false) !== showFkField) return false
+    if ((freshSnap.showAu === true) !== showAuField) return false
+    if (isVierbeinerTemplateMeta(freshMeta) !== mountedVierbeiner) return false
+    if (wappenStructureSignature(freshSnap.wappenDefs) !== mountedWappenSig) {
+      return false
+    }
+
+    meta = freshMeta
+    latestModsMeta = freshMeta
+    ownerIniNum = readOwnerIniReferenceForMods(freshMeta)
+
+    const activeEl = document.activeElement
+    const skipEl =
+      activeEl instanceof HTMLInputElement && root.contains(activeEl)
+        ? activeEl
+        : null
+    applyHeroSnapshotToInputs(freshSnap, { skipEl })
+    if (spInp !== skipEl && tzInp !== skipEl) {
+      spTzCheckpoint = {
+        sp: String(freshSnap.sp ?? ''),
+        tz: String(freshSnap.tz ?? ''),
+      }
+    }
+    renderModBadgesAndStrip(freshMeta)
+    refreshComputedPenaltyHighlights(freshMeta)
+    refreshDerivedUiFromInputs(freshMeta)
+    syncHeroMicroModDisplayTones()
+    applyKrFieldRed()
+    syncHeroRowLayout()
+    return true
+  }
+
   /** @type {HTMLElement} */
   const containerFlushHost = /** @type {HTMLElement} */ (container)
   containerFlushHost[HERO_EXPAND_BODY_FLUSH] = flushHeroExpandBeforeListRemount
+  containerFlushHost[HERO_EXPAND_BODY_SYNC] = syncHeroExpandFromRemoteMeta
 
   const clearTpTypingPersistTimer = () => {}
 
@@ -5631,6 +5722,8 @@ export function mountHeroExpandBlock(
       dot.addEventListener('click', (e) => {
         e.preventDefault()
         e.stopPropagation()
+        cancelPendingPersistHeroExpand()
+        clearTpTypingPersistTimer()
         const beforeSnap = structuredClone(gather())
         const beforeW = ui.getWunden()
         ui.bumpWunden(idx)
@@ -5678,14 +5771,19 @@ export function mountHeroExpandBlock(
             roundNumW != null && Object.keys(krMarksW).length > 0 ? krMarksW : null
           )
         }
+        inFlightDirectPersistCount += 1
         void (async () => {
-          await applyHeroExpandFields(itemId, persistBasisFromGathered(afterSnap))
-          await refreshModStripFromScene()
-          if (liveRefreshTimer != null) {
-            clearTimeout(liveRefreshTimer)
-            liveRefreshTimer = null
+          try {
+            await applyHeroExpandFields(itemId, persistBasisFromGathered(afterSnap))
+            await refreshModStripFromScene()
+            if (liveRefreshTimer != null) {
+              clearTimeout(liveRefreshTimer)
+              liveRefreshTimer = null
+            }
+            refreshDerivedUiFromInputs()
+          } finally {
+            inFlightDirectPersistCount = Math.max(0, inFlightDirectPersistCount - 1)
           }
-          refreshDerivedUiFromInputs()
         })()
       })
     })

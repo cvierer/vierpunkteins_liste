@@ -332,6 +332,7 @@ import {
   HERO_EX_UNFAEHIG_THRESHOLD,
   defaultUnfaehigThresholdForTemplate,
   HERO_EXPAND_BODY_FLUSH,
+  HERO_EXPAND_BODY_SYNC,
   HERO_EXPAND_HAS_PENDING_INPUT,
   mountHeroExpandBlock,
   readHeroExtraField,
@@ -7443,9 +7444,14 @@ export function setupInitiativeList(element, { onListChange } = {}) {
       }
       panel.hidden = false
       let body = panel.querySelector('.init-row-extra-panel__body')
-      if (!body?.querySelector('.init-hero-ex')) {
-        const tokenSceneItem = lastItems.find((i) => i.id === itemId)
-        const canEditRow = canEditSceneItem(tokenSceneItem)
+      const tokenSceneItem = lastItems.find((i) => i.id === itemId)
+      const canEditRow = canEditSceneItem(tokenSceneItem)
+      const freshMeta = tokenSceneItem?.metadata?.[TRACKER_ITEM_META_KEY]
+      const syncedExisting =
+        Boolean(body?.querySelector('.init-hero-ex')) &&
+        typeof body?.[HERO_EXPAND_BODY_SYNC] === 'function' &&
+        body[HERO_EXPAND_BODY_SYNC](freshMeta, canEditRow) === true
+      if (!syncedExisting) {
         const rowName =
           li.querySelector('.init-row-name')?.textContent?.trim() || ''
         if (!body) {
@@ -7456,7 +7462,7 @@ export function setupInitiativeList(element, { onListChange } = {}) {
         try {
           mountHeroExpandBlock(body, {
             itemId,
-            meta: tokenSceneItem?.metadata?.[TRACKER_ITEM_META_KEY],
+            meta: freshMeta,
             canEdit: canEditRow,
             leadButtons: buildHeroExpandLeadButtons(
               itemId,
@@ -8042,13 +8048,19 @@ export function setupInitiativeList(element, { onListChange } = {}) {
         const extraPanel = document.createElement('div')
         extraPanel.className = 'init-row-extra-panel'
         const extrasOpen = canEdit && expandedPlayerExtrasIds.has(row.id)
+        const freshHeroMeta = tokenSceneItem?.metadata?.[TRACKER_ITEM_META_KEY]
         const preservedBody = preservedHeroExpandBodies.get(row.id)
-        if (preservedBody) {
+        const syncedPreserved =
+          Boolean(preservedBody) &&
+          typeof preservedBody[HERO_EXPAND_BODY_SYNC] === 'function' &&
+          preservedBody[HERO_EXPAND_BODY_SYNC](freshHeroMeta, canEdit) === true
+        if (preservedBody && syncedPreserved) {
           preservedHeroExpandBodies.delete(row.id)
           extraPanel.classList.add('init-row-extra-panel--has-hero-ex')
           extraPanel.hidden = !extrasOpen
           extraPanel.appendChild(preservedBody)
         } else if (extrasOpen) {
+          if (preservedBody) preservedHeroExpandBodies.delete(row.id)
           extraPanel.classList.add('init-row-extra-panel--has-hero-ex')
           extraPanel.hidden = false
           const body = document.createElement('div')
@@ -8056,7 +8068,7 @@ export function setupInitiativeList(element, { onListChange } = {}) {
           try {
             mountHeroExpandBlock(body, {
               itemId: row.id,
-              meta: tokenSceneItem?.metadata?.[TRACKER_ITEM_META_KEY],
+              meta: freshHeroMeta,
               canEdit,
               leadButtons: buildHeroExpandLeadButtons(
                 row.id,

@@ -21,7 +21,7 @@ export function buildHeroSettingsPanelHtml() {
         <div class="kset-group" data-kampf-hero-gm-only>
           <h3 class="kset-group__title">Heldenblock</h3>
           <fieldset class="kset-radios">
-            <legend class="kset-radios__legend">Zusatzfeld (zwischen AE und IB)</legend>
+            <legend class="kset-radios__legend">Zusatzfeld links neben AE Astralenergie</legend>
             <label class="kampf-settings-radio-label">
               <input type="radio" name="kampf-hero-extra-field" value="none" />
               <span><strong>Keins</strong></span>

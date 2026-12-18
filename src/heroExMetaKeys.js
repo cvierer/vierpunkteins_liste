@@ -88,6 +88,8 @@ export const HERO_EX_ZUSATZ = 'heroExZusatz'
 
 /** Auf dem Container von `mountHeroExpandBlock`: vor Listen-Remount flushen. */
 export const HERO_EXPAND_BODY_FLUSH = Symbol('vierpunkteinsHeroExpandFlush')
+/** Auf dem Container von `mountHeroExpandBlock`: frische Remote-Meta in offenen Block synchronisieren. */
+export const HERO_EXPAND_BODY_SYNC = Symbol('vierpunkteinsHeroExpandSync')
 /** Gesetzt solange uncommittete Heldenblock-Eingaben (persistTimer) pending sind. */
 export const HERO_EXPAND_HAS_PENDING_INPUT = Symbol(
   'vierpunkteinsHeroExpandPendingInput'

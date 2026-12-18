@@ -1,0 +1,207 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildHeroSettingsPanelHtml } from './heroSettingsPanelDom.js'
+import { hzWKey } from './hitZoneMeta.js'
+
+const itemsChangeListeners = vi.hoisted(() => new Set())
+
+const obr = vi.hoisted(() => {
+  const unsub = () => {}
+  const items = []
+  return {
+    items,
+    default: {
+      scene: {
+        items: {
+          getItems: vi.fn(async () => items),
+          onChange: vi.fn((fn) => {
+            itemsChangeListeners.add(fn)
+            return () => itemsChangeListeners.delete(fn)
+          }),
+          updateItems: vi.fn(async () => {}),
+        },
+      },
+      player: {
+        id: 'gm-1',
+        onChange: vi.fn(() => unsub),
+        getRole: vi.fn(async () => 'GM'),
+        getSelection: vi.fn(async () => []),
+        select: vi.fn(async () => {}),
+      },
+      action: {
+        onOpenChange: vi.fn(() => unsub),
+        isOpen: vi.fn(async () => false),
+      },
+      room: {
+        getMetadata: vi.fn(async () => ({})),
+        setMetadata: vi.fn(async () => {}),
+        onMetadataChange: vi.fn(() => unsub),
+      },
+    },
+  }
+})
+
+vi.mock('@owlbear-rodeo/sdk', () => ({
+  default: obr.default,
+  isImage: () => false,
+  isLabel: () => false,
+}))
+
+vi.mock('./editAccess.js', () => ({
+  isGmSync: vi.fn(() => true),
+  canEditSceneItem: vi.fn(() => true),
+  getPlayerIdSync: vi.fn(() => 'gm-1'),
+  initEditAccess: vi.fn(async () => {}),
+}))
+
+let rafSpy
+
+async function flushPromises() {
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+}
+
+function buildListScaffold() {
+  const host = document.createElement('div')
+  host.id = 'initiative-list-host'
+  const scroll = document.createElement('div')
+  scroll.className = 'initiative-list-scroll'
+  const inner = document.createElement('div')
+  inner.className = 'initiative-list-scroll-inner'
+  const ul = document.createElement('ul')
+  ul.className = 'initiative-list'
+  inner.appendChild(ul)
+  scroll.appendChild(inner)
+  host.appendChild(scroll)
+  document.body.appendChild(host)
+  return ul
+}
+
+function countActiveWoundsForZone(row, zoneId) {
+  const rsInp = row.querySelector(`input[id$="-hz-${zoneId}-rs"]`)
+  const cell = rsInp?.closest('.init-hero-ex__micro-cell--wappen')
+  if (!cell) return -1
+  return cell.querySelectorAll('.init-hero-ex__wappen-dot--on').length
+}
+
+beforeEach(() => {
+  itemsChangeListeners.clear()
+  rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+    cb(performance.now())
+    return 0
+  })
+})
+
+afterEach(() => {
+  rafSpy?.mockRestore()
+  document.body.innerHTML = ''
+  vi.clearAllMocks()
+})
+
+describe('Helden-Einstellungen Zusatzfeld-Label', () => {
+  it('zeigt "Zusatzfeld links neben AE Astralenergie" statt "(zwischen AE und IB)"', () => {
+    const html = buildHeroSettingsPanelHtml()
+    expect(html).toContain('Zusatzfeld links neben AE Astralenergie')
+    expect(html).not.toContain('Zusatzfeld (zwischen AE und IB)')
+  })
+})
+
+describe('GM sieht Wunden-Klicks eines Spielers im Heldenblock', () => {
+  it('synchronisiert Wunden (Setzen & Entfernen) und LE live in den beim GM offenen Heldenblock', async () => {
+    const { TRACKER_ITEM_META_KEY } = await import('./participants.js')
+    const { setupInitiativeList } = await import('./initiativeList.js')
+
+    const makeHero = (metaExtra = {}) => ({
+      id: 'hero-player-1',
+      name: 'Spielerheld',
+      visible: true,
+      createdUserId: 'player-a',
+      metadata: {
+        [TRACKER_ITEM_META_KEY]: {
+          initiative: '14',
+          phases: { links: [] },
+          heroExLe: '30',
+          heroExLeMax: '30',
+          ...metaExtra,
+        },
+      },
+    })
+
+    obr.items.length = 0
+    obr.items.push(makeHero())
+
+    const ul = buildListScaffold()
+    const teardown = setupInitiativeList(ul)
+    await flushPromises()
+
+    // GM öffnet den Heldenblock des Spielerhelden
+    const expandBtn = ul.querySelector(
+      'li[data-item-id="hero-player-1"] .init-row-expand-toggle'
+    )
+    expect(expandBtn).not.toBeNull()
+    expandBtn.click()
+    await flushPromises()
+
+    let row = ul.querySelector('li[data-item-id="hero-player-1"]')
+    expect(countActiveWoundsForZone(row, 'kopf')).toBe(0)
+    expect(countActiveWoundsForZone(row, 'brust')).toBe(0)
+
+    // Spieler klickt 2 Wunden am Kopf und 1 Wunde an der Brust (Remote-Update über OBR)
+    obr.items.length = 0
+    obr.items.push(
+      makeHero({
+        [hzWKey('kopf')]: 2,
+        [hzWKey('brust')]: 1,
+        heroExLe: '22',
+      })
+    )
+    for (const fn of itemsChangeListeners) fn(obr.items)
+    await flushPromises()
+
+    row = ul.querySelector('li[data-item-id="hero-player-1"]')
+    expect(countActiveWoundsForZone(row, 'kopf')).toBe(2)
+    expect(countActiveWoundsForZone(row, 'brust')).toBe(1)
+    const leInp = row.querySelector('#hero-ex-hero-player-1-le')
+    expect(leInp?.value).toBe('22')
+
+    // Spieler entfernt Kopf-Wunden wieder
+    obr.items.length = 0
+    obr.items.push(
+      makeHero({
+        [hzWKey('brust')]: 1,
+        heroExLe: '22',
+      })
+    )
+    for (const fn of itemsChangeListeners) fn(obr.items)
+    await flushPromises()
+
+    row = ul.querySelector('li[data-item-id="hero-player-1"]')
+    expect(countActiveWoundsForZone(row, 'kopf')).toBe(0)
+    expect(countActiveWoundsForZone(row, 'brust')).toBe(1)
+
+    // GM klappt zu, Spieler setzt 3. Kopf-Wunde, GM klappt wieder auf
+    const toggleAgain = row.querySelector('.init-row-expand-toggle')
+    toggleAgain.click()
+    await flushPromises()
+
+    obr.items.length = 0
+    obr.items.push(
+      makeHero({
+        [hzWKey('kopf')]: 3,
+        [hzWKey('brust')]: 1,
+        heroExLe: '22',
+      })
+    )
+    for (const fn of itemsChangeListeners) fn(obr.items)
+    await flushPromises()
+
+    row = ul.querySelector('li[data-item-id="hero-player-1"]')
+    row.querySelector('.init-row-expand-toggle').click()
+    await flushPromises()
+
+    row = ul.querySelector('li[data-item-id="hero-player-1"]')
+    expect(countActiveWoundsForZone(row, 'kopf')).toBe(3)
+    expect(countActiveWoundsForZone(row, 'brust')).toBe(1)
+
+    teardown()
+  })
+})
