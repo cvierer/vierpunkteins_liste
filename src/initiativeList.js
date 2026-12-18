@@ -251,10 +251,8 @@ import {
   areOrientationRingsAtTokenCenter,
 } from './heroOrientationRingsOverlay.js'
 import {
-  getHideForeignHeroColorsForViewer,
   getShowActionStamps,
   getShowHeroOrientationRings,
-  onHideForeignHeroColorsForViewerChange,
   onShowActionStampsChange,
 } from './localUiPrefs.js'
 import {
@@ -1517,10 +1515,7 @@ function buildStampSeg(stamp, items) {
   seg.innerHTML = stampKindIconMarkup(kind)
   const stampItem = items.find((i) => i.id === stamp?.itemId)
   const heroColor = readHeroBgColor(stampItem?.metadata?.[TRACKER_ITEM_META_KEY])
-  const allowTint =
-    heroColor &&
-    (canEditSceneItem(stampItem) || !getHideForeignHeroColorsForViewer())
-  const tint = allowTint
+  const tint = heroColor
     ? mutedHeroColor(heroColor)
     : STAMP_KIND_DEFAULT_COLOR[kind]
   const svg = seg.querySelector('svg')
@@ -1688,16 +1683,15 @@ function syncKrPrimarySwitchColLayout(shell, main, switchCol, hideSwitch) {
 }
 
 /**
- * Faerbt die Schwert-Klinge (currentColor) in der Heldenfarbe, sofern gesetzt
- * und fuer den Betrachter sichtbar. Form/Groesse bleiben unveraendert.
+ * Faerbt die Schwert-Klinge (currentColor) in der Heldenfarbe, sofern gesetzt.
+ * Form/Groesse bleiben unveraendert.
  * @param {Element | null | undefined} root Icon-Container oder das SVG selbst
  * @param {unknown} trackerMeta
- * @param {boolean} canEdit
  */
-function applyHeroPrimaryIconColor(root, trackerMeta, canEdit) {
+function applyHeroPrimaryIconColor(root, trackerMeta) {
   if (!(root instanceof Element)) return
   const heroColor = readHeroBgColor(trackerMeta)
-  if (!heroColor || !(canEdit || !getHideForeignHeroColorsForViewer())) return
+  if (!heroColor) return
   const tint = mutedHeroColor(heroColor)
   const svgs = root.matches?.('.init-kr-primary-kind__svg')
     ? [root]
@@ -1842,7 +1836,7 @@ function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
   } else {
     icon.innerHTML = SVG_PRIMARY_ATTACK
   }
-  applyHeroPrimaryIconColor(icon, trackerMeta, canEdit)
+  applyHeroPrimaryIconColor(icon, trackerMeta)
 
   if (
     !isUoKind &&
@@ -2217,7 +2211,7 @@ function appendKrPrimarySplitCell(
   } else {
     icon.innerHTML = SVG_PRIMARY_ATTACK
   }
-  applyHeroPrimaryIconColor(icon, trackerMeta, canEdit)
+  applyHeroPrimaryIconColor(icon, trackerMeta)
   if (
     !isUoKind &&
     !isZaoSlot &&
@@ -2575,7 +2569,7 @@ function appendKrPrimarySplitCell(
     restoreBtn.type = 'button'
     restoreBtn.className = 'init-kr-primary-zao-restore'
     restoreBtn.innerHTML = `<span class="init-kr-primary-zao-restore__glyph" aria-hidden="true">${SVG_PRIMARY_ATTACK}</span>`
-    applyHeroPrimaryIconColor(restoreBtn, trackerMeta, canEdit)
+    applyHeroPrimaryIconColor(restoreBtn, trackerMeta)
     restoreBtn.title = canEdit
       ? 'Zusätzliches Angriffsaktions-Objekt (ZAO) wiederherstellen — die Ladung aus den Helden-Einstellungen steht dir noch zu.'
       : 'Zusätzliches Angriffsaktions-Objekt (ZAO) noch verfügbar; nur der Held oder die Spielleitung kann es wiederherstellen.'
@@ -3008,9 +3002,7 @@ function appendKrAbwSplitCell(
   shields.className = 'init-kr-abw-shields'
   shields.setAttribute('aria-hidden', 'true')
   const heroShieldColor = readHeroBgColor(trackerMeta)
-  const showHeroShieldColor =
-    heroShieldColor && (canEdit || !getHideForeignHeroColorsForViewer())
-  if (showHeroShieldColor) shields.style.color = mutedHeroColor(heroShieldColor)
+  if (heroShieldColor) shields.style.color = mutedHeroColor(heroShieldColor)
   if (stackedBlueReaction) {
     const icon = document.createElement('span')
     icon.className =
@@ -3323,7 +3315,7 @@ function appendFaCounter(
   bolts.className = 'init-fa-cell__bolts'
   bolts.setAttribute('aria-hidden', 'true')
   const faHeroColor = readHeroBgColor(trackerMeta)
-  if (faHeroColor && (canEdit || !getHideForeignHeroColorsForViewer())) {
+  if (faHeroColor) {
     bolts.style.color = mutedHeroColor(faHeroColor)
   }
   const compactCount = avail >= 5
@@ -7212,8 +7204,6 @@ export function setupInitiativeList(element, { onListChange } = {}) {
     })
   }
 
-  // Raum-Standard „fremde Heldenfarben“ liegt in den Kampf-Einstellungen (Tab Raum).
-
   if (inpHeroOff instanceof HTMLInputElement) {
     inpHeroOff.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -7821,9 +7811,7 @@ export function setupInitiativeList(element, { onListChange } = {}) {
         main.className = 'init-row-main'
         if (canEdit) ensureRandomHeroBgColor(row.id, meta)
         const heroBg = readHeroBgColor(meta)
-        const showHeroBg =
-          heroBg &&
-          (canEdit || !getHideForeignHeroColorsForViewer())
+        const showHeroBg = Boolean(heroBg)
 
         if (!canEdit) expandedPlayerExtrasIds.delete(row.id)
 
@@ -8435,10 +8423,7 @@ export function setupInitiativeList(element, { onListChange } = {}) {
         let ownerHeroBg = null
         if (isZaoRoot) {
           ownerHeroBg = readHeroBgColor(ownerTrackerMeta)
-          const ownerCanEdit = canEdit
-          showOwnerHeroBg =
-            Boolean(ownerHeroBg) &&
-            (ownerCanEdit || !getHideForeignHeroColorsForViewer())
+          showOwnerHeroBg = Boolean(ownerHeroBg)
         }
         const isLhEndLink = isZaoRoot && link.lhEnd === true
         const isHeroExtraZao = isZaoRoot && Boolean(link.heroExtra)
@@ -9438,9 +9423,6 @@ export function setupInitiativeList(element, { onListChange } = {}) {
   const offStampPref = onShowActionStampsChange(() => {
     void OBR.scene.items.getItems().then(safeRenderList)
   })
-  const offForeignHeroPref = onHideForeignHeroColorsForViewerChange(() => {
-    void OBR.scene.items.getItems().then(safeRenderList)
-  })
   const offPlayer = OBR.player.onChange(() => {
     if (!isGmSync()) closeHeroSettings()
     void OBR.scene.items.getItems().then(safeRenderList)
@@ -9455,7 +9437,6 @@ export function setupInitiativeList(element, { onListChange } = {}) {
     heroSettingsBackdrop.remove()
     offRoomSettings()
     offStampPref()
-    offForeignHeroPref()
     offActionStamps()
     offPlayer()
     offZaoTie()

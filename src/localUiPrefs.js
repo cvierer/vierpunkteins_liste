@@ -1,10 +1,7 @@
 const SHOW_ACTION_STAMPS_KEY = 'vierp_show_action_stamps_v1'
-/** Persönlich: Fremde Helden-Hintergrundfarben ausblenden. Fehlt der Eintrag, Standard an. */
-const HIDE_FOREIGN_HERO_COLORS_KEY = 'vierp_hide_foreign_hero_colors_v1'
 const SHOW_HERO_ORIENTATION_RINGS_KEY = 'vierp_show_hero_orientation_rings_v1'
 
 const listeners = new Set()
-const foreignHeroColorListeners = new Set()
 const orientationRingListeners = new Set()
 
 export function getShowActionStamps() {
@@ -35,46 +32,6 @@ export function setShowActionStamps(show) {
 export function onShowActionStampsChange(fn) {
   listeners.add(fn)
   return () => listeners.delete(fn)
-}
-
-/**
- * Ob **auf diesem Gerät** fremde Helden-Zeilenfarben ausgeblendet werden.
- * Ohne lokalen Eintrag: Standard **an** (wie Aktionsstempel).
- */
-export function getHideForeignHeroColorsForViewer() {
-  try {
-    const v = localStorage.getItem(HIDE_FOREIGN_HERO_COLORS_KEY)
-    if (v === '0') return false
-    if (v === '1') return true
-  } catch {
-    /* ignore */
-  }
-  /* Ohne lokale Wahl: Standard wie Aktionsstempel — „fremde Farben ausblenden“ an. */
-  return true
-}
-
-/**
- * Persönliche Anzeige-Option (localStorage). Jeder Spieler und die SL unabhängig.
- * @param {boolean} hide
- */
-export function setHideForeignHeroColorsForViewer(hide) {
-  try {
-    localStorage.setItem(HIDE_FOREIGN_HERO_COLORS_KEY, hide ? '1' : '0')
-  } catch {
-    /* ignore */
-  }
-  for (const fn of foreignHeroColorListeners) {
-    try {
-      fn()
-    } catch {
-      /* ignore */
-    }
-  }
-}
-
-export function onHideForeignHeroColorsForViewerChange(fn) {
-  foreignHeroColorListeners.add(fn)
-  return () => foreignHeroColorListeners.delete(fn)
 }
 
 export function getShowHeroOrientationRings() {

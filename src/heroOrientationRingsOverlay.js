@@ -1,10 +1,8 @@
 import OBR, { buildShape, isImage } from '@owlbear-rodeo/sdk'
-import { canEditSceneItem, isGmSync } from './editAccess.js'
+import { isGmSync } from './editAccess.js'
 import { readHeroBgColor } from './heroColors.js'
 import {
-  getHideForeignHeroColorsForViewer,
   getShowHeroOrientationRings,
-  onHideForeignHeroColorsForViewerChange,
   onShowHeroOrientationRingsChange,
 } from './localUiPrefs.js'
 import {
@@ -238,7 +236,6 @@ function buildOrientationMarker(item, center, diameter, color) {
  * @param {import('@owlbear-rodeo/sdk').Item[]} items
  * @param {{
  *   show?: boolean,
- *   hideForeignHeroColors?: boolean,
  *   isGm?: boolean,
  *   sceneDpi?: number,
  * }} [options]
@@ -250,8 +247,6 @@ export async function syncHeroOrientationRings(items, options = {}) {
     return
   }
   await hideHeroOrientationRings()
-  const hideForeign =
-    options.hideForeignHeroColors ?? getHideForeignHeroColorsForViewer()
   const isGm = options.isGm ?? isGmSync()
   const listItems = isGm ? items : filterItemsForListViewer(items, false)
 
@@ -275,14 +270,10 @@ export async function syncHeroOrientationRings(items, options = {}) {
     const meta = item.metadata?.[TRACKER_ITEM_META_KEY]
     if (!meta) continue
     if (!isSceneItemVisibleOnMap(item)) continue
-    const canEdit = canEditSceneItem(item)
 
     const center = tokenCenterScene(item, sceneDpi)
     const diameter = ringDiameter(item, sceneDpi)
-    let color = resolveRingStrokeColor(meta)
-    // "Fremde Heldenfarben ausblenden" soll nur die Farbe ausblenden,
-    // aber Ring + Dreieck weiterhin sichtbar lassen.
-    if (hideForeign && !canEdit) color = ORIENTATION_RING_COLOR_FALLBACK
+    const color = resolveRingStrokeColor(meta)
     overlayItems.push(
       buildOrientationRing(item, center, diameter, color),
       buildOrientationMarker(item, center, diameter, color)
@@ -321,7 +312,6 @@ export function setupHeroOrientationRings() {
     })
   }
   const unsubPref = onShowHeroOrientationRingsChange(() => refresh())
-  const unsubForeign = onHideForeignHeroColorsForViewerChange(() => refresh())
   let itemsChangeUnsub = () => {}
   if (OBR.isAvailable) {
     itemsChangeUnsub = OBR.scene.items.onChange((items) => refresh(items))
@@ -331,7 +321,6 @@ export function setupHeroOrientationRings() {
     refresh,
     cleanup: () => {
       unsubPref()
-      unsubForeign()
       itemsChangeUnsub()
       void hideHeroOrientationRings()
     },

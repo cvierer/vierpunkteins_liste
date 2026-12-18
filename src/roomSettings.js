@@ -39,12 +39,6 @@ function defaultSettings() {
      */
     roundIntroFocusLowestIni: false,
     /**
-     * Raum-Standard für „fremde Heldenfarben ausblenden“. Gilt nur, wenn ein
-     * Client in den Kampf-Einstellungen keine eigene Wahl gespeichert hat
-     * (localStorage); sonst zählt die persönliche Einstellung.
-     */
-    hideForeignHeroColors: true,
-    /**
      * Globaler Schloss-Zustand für die Umwandlungs-Pfeile (nur SL setzbar).
      * - 'open':   Alle Spieler dürfen umwandeln, solange sie Owner sind.
      * - 'auto':   Spieler dürfen am Beginn/Ende der Kampfrunde immer umwandeln;
@@ -79,10 +73,6 @@ function normalize(raw) {
     ...d,
     highIniFreeActions: Boolean(raw.highIniFreeActions),
     roundIntroFocusLowestIni: Boolean(raw.roundIntroFocusLowestIni),
-    hideForeignHeroColors:
-      raw.hideForeignHeroColors === undefined
-        ? true
-        : Boolean(raw.hideForeignHeroColors),
     convertLockState: VALID_CONVERT_LOCK_STATES.has(raw.convertLockState)
       ? raw.convertLockState
       : d.convertLockState,
@@ -118,7 +108,6 @@ export async function pullRoomSettingsFromRoom() {
   const same =
     next.highIniFreeActions === cache.highIniFreeActions &&
     next.roundIntroFocusLowestIni === cache.roundIntroFocusLowestIni &&
-    next.hideForeignHeroColors === cache.hideForeignHeroColors &&
     next.convertLockState === cache.convertLockState &&
     sameWappenDefs(next.wappenDefs, cache.wappenDefs)
   if (same) return

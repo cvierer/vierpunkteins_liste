@@ -2,13 +2,10 @@ import OBR from '@owlbear-rodeo/sdk'
 import { BUILD_VERSION } from './buildVersion.js'
 import { isGmSync } from './editAccess.js'
 import {
-  getHideForeignHeroColorsForViewer,
   getShowActionStamps,
   getShowHeroOrientationRings,
-  onHideForeignHeroColorsForViewerChange,
   onShowActionStampsChange,
   onShowHeroOrientationRingsChange,
-  setHideForeignHeroColorsForViewer,
   setShowActionStamps,
   setShowHeroOrientationRings,
 } from './localUiPrefs.js'
@@ -76,13 +73,6 @@ export function setupSettingsPanel(gearHost) {
             </label>
             <p class="kset-check__hint">Erster Zug danach bei der niedrigsten INI. Standard: aus.</p>
           </div>
-          <div class="kset-check" title="Voreinstellung für alle, die in den Kampf-Einstellungen keine eigene Wahl unter Anzeige getroffen haben. Wenn aktiv, sehen sie nur die Farbe des eigenen Helden.">
-            <label class="kampf-settings-checkbox-label">
-              <input type="checkbox" data-kampf-setting-hide-foreign-room />
-              <span><strong>Fremde Heldenfarben ausblenden</strong></span>
-            </label>
-            <p class="kset-check__hint">Raum-Standard, wenn keine persönliche Anzeige-Wahl gesetzt ist.</p>
-          </div>
         </div>
       </div>
       <div data-kset-page="anzeige" data-kset-page-label="Anzeige (Gerät)">
@@ -99,13 +89,6 @@ export function setupSettingsPanel(gearHost) {
               <input type="checkbox" data-kampf-setting-show-orientation-rings />
               <span><strong>Orientierungsringe auf der Karte</strong></span>
             </label>
-          </div>
-          <div class="kset-check" title="Wenn aktiv, siehst du nur die Hintergrundfarbe deines eigenen Helden; andere nutzen den Standard-Hintergrund. Persönliche Wahl überschreibt den Raum-Standard.">
-            <label class="kampf-settings-checkbox-label">
-              <input type="checkbox" data-kampf-setting-hide-foreign-hero-colors />
-              <span><strong>Fremde Heldenfarben ausblenden</strong></span>
-            </label>
-            <p class="kset-check__hint">Persönliche Ansicht; überschreibt den Raum-Standard.</p>
           </div>
         </div>
       </div>
@@ -130,15 +113,9 @@ export function setupSettingsPanel(gearHost) {
   const roundIntroLowIniCb = panel.querySelector(
     '[data-kampf-setting-round-intro-lowest-ini]'
   )
-  const hideForeignRoomCb = panel.querySelector(
-    '[data-kampf-setting-hide-foreign-room]'
-  )
   const stampsCb = panel.querySelector('[data-kampf-setting-show-action-stamps]')
   const orientationRingsCb = panel.querySelector(
     '[data-kampf-setting-show-orientation-rings]'
-  )
-  const foreignHeroCb = panel.querySelector(
-    '[data-kampf-setting-hide-foreign-hero-colors]'
   )
   const roleHint = panel.querySelector('[data-kampf-settings-role-hint]')
   const versionEl = panel.querySelector('[data-kampf-settings-version]')
@@ -159,7 +136,6 @@ export function setupSettingsPanel(gearHost) {
   let pendingRoom = null
   let pendingStamps = null
   let pendingOrientationRings = null
-  let pendingForeignHero = null
   /** Aktuelle Wappen-Liste im Editor (nur GM); null wenn nicht eingelesen. */
   let pendingWappen = null
 
@@ -182,10 +158,6 @@ export function setupSettingsPanel(gearHost) {
       roundIntroLowIniCb.checked = Boolean(src.roundIntroFocusLowestIni)
       roundIntroLowIniCb.disabled = !gm
     }
-    if (hideForeignRoomCb instanceof HTMLInputElement) {
-      hideForeignRoomCb.checked = Boolean(src.hideForeignHeroColors)
-      hideForeignRoomCb.disabled = !gm
-    }
     if (stampsCb instanceof HTMLInputElement) {
       stampsCb.checked = pendingStamps ?? getShowActionStamps()
       stampsCb.disabled = false
@@ -194,11 +166,6 @@ export function setupSettingsPanel(gearHost) {
       orientationRingsCb.checked =
         pendingOrientationRings ?? getShowHeroOrientationRings()
       orientationRingsCb.disabled = false
-    }
-    if (foreignHeroCb instanceof HTMLInputElement) {
-      foreignHeroCb.checked =
-        pendingForeignHero ?? getHideForeignHeroColorsForViewer()
-      foreignHeroCb.disabled = false
     }
     if (roleHint) {
       roleHint.textContent = gm
@@ -228,7 +195,6 @@ export function setupSettingsPanel(gearHost) {
     pendingRoom = null
     pendingStamps = null
     pendingOrientationRings = null
-    pendingForeignHero = null
     pendingWappen = null
     if (wappenEditor) {
       wappenEditor.destroy()
@@ -242,11 +208,9 @@ export function setupSettingsPanel(gearHost) {
     pendingRoom = {
       highIniFreeActions: Boolean(s.highIniFreeActions),
       roundIntroFocusLowestIni: Boolean(s.roundIntroFocusLowestIni),
-      hideForeignHeroColors: Boolean(s.hideForeignHeroColors),
     }
     pendingStamps = getShowActionStamps()
     pendingOrientationRings = getShowHeroOrientationRings()
-    pendingForeignHero = getHideForeignHeroColorsForViewer()
     if (isGmSync() && wappenHost instanceof HTMLElement) {
       if (wappenEditor) {
         wappenEditor.destroy()
@@ -298,12 +262,6 @@ export function setupSettingsPanel(gearHost) {
     ) {
       setShowHeroOrientationRings(Boolean(pendingOrientationRings))
     }
-    if (
-      pendingForeignHero !== null &&
-      pendingForeignHero !== getHideForeignHeroColorsForViewer()
-    ) {
-      setHideForeignHeroColorsForViewer(Boolean(pendingForeignHero))
-    }
     closePanel()
   }
 
@@ -353,13 +311,6 @@ export function setupSettingsPanel(gearHost) {
     }
   })
 
-  hideForeignRoomCb?.addEventListener('change', () => {
-    if (!isGmSync() || !(hideForeignRoomCb instanceof HTMLInputElement)) return
-    if (pendingRoom) {
-      pendingRoom.hideForeignHeroColors = hideForeignRoomCb.checked
-    }
-  })
-
   stampsCb?.addEventListener('change', () => {
     if (!(stampsCb instanceof HTMLInputElement)) return
     pendingStamps = stampsCb.checked
@@ -368,11 +319,6 @@ export function setupSettingsPanel(gearHost) {
   orientationRingsCb?.addEventListener('change', () => {
     if (!(orientationRingsCb instanceof HTMLInputElement)) return
     pendingOrientationRings = orientationRingsCb.checked
-  })
-
-  foreignHeroCb?.addEventListener('change', () => {
-    if (!(foreignHeroCb instanceof HTMLInputElement)) return
-    pendingForeignHero = foreignHeroCb.checked
   })
 
   const offSettings = onRoomSettingsChange(() => {
@@ -392,13 +338,6 @@ export function setupSettingsPanel(gearHost) {
     }
   })
 
-  const offForeignHeroPref = onHideForeignHeroColorsForViewerChange(() => {
-    if (!backdrop.hidden && foreignHeroCb instanceof HTMLInputElement) {
-      pendingForeignHero = getHideForeignHeroColorsForViewer()
-      foreignHeroCb.checked = pendingForeignHero
-    }
-  })
-
   const offPlayer = OBR.player.onChange(() => {
     if (!backdrop.hidden) syncUi()
   })
@@ -408,7 +347,6 @@ export function setupSettingsPanel(gearHost) {
     offSettings()
     offStampPref()
     offOrientationPref()
-    offForeignHeroPref()
     offPlayer()
     tabsApi.destroy()
     gear.remove()

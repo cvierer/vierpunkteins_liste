@@ -56,7 +56,6 @@ import {
 import { applyHitZoneStrikeFromSpTz } from './hitZoneStrike.js'
 import { applyIbBeModsForIniCompute, computeIniFromIbBeW6 } from './iniCompute.js'
 import { mutedHeroColor, readHeroBgColor } from './heroColors.js'
-import { getHideForeignHeroColorsForViewer } from './localUiPrefs.js'
 import { readOwnerIniReferenceForMods } from './ownerIniReference.js'
 import {
   applyIniLockCharges,
@@ -1018,7 +1017,7 @@ export function mountHeroExpandBlock(
   rsBypassBtn.setAttribute('aria-pressed', 'false')
   {
     const heroBg = readHeroBgColor(meta)
-    if (heroBg && (canEdit || !getHideForeignHeroColorsForViewer())) {
+    if (heroBg) {
       rsBypassBtn.style.color = mutedHeroColor(heroBg)
     }
   }
