@@ -25,6 +25,9 @@ vi.mock('@owlbear-rodeo/sdk', () => ({
   default: {
     isAvailable: true,
     scene: {
+      grid: {
+        getDpi: vi.fn(async () => 150),
+      },
       items: {
         getItems: vi.fn(async () => obrState.items),
         getItemBounds: vi.fn(async (ids) => obrState.boundsById.get(ids[0]) ?? null),
@@ -49,22 +52,22 @@ vi.mock('@owlbear-rodeo/sdk', () => ({
     },
   },
   buildLabel: () => {
-    const item = { text: {}, style: {} }
+    const item = { text: { style: {} }, style: {} }
     const b = {
       id(v) { item.id = v; return b },
       plainText(v) { item.text.plainText = v; return b },
       position(v) { item.position = v; return b },
       attachedTo(v) { item.attachedTo = v; return b },
       disableAttachmentBehavior(v) { item.disableAttachmentBehavior = v; return b },
-      fontSize(v) { item.text.fontSize = v; return b },
-      fontWeight(v) { item.text.fontWeight = v; return b },
-      textAlign(v) { item.text.textAlign = v; return b },
-      textAlignVertical(v) { item.text.textAlignVertical = v; return b },
-      fillColor(v) { item.text.fillColor = v; return b },
+      fontSize(v) { item.text.style.fontSize = v; return b },
+      fontWeight(v) { item.text.style.fontWeight = v; return b },
+      textAlign(v) { item.text.style.textAlign = v; return b },
+      textAlignVertical(v) { item.text.style.textAlignVertical = v; return b },
+      fillColor(v) { item.text.style.fillColor = v; return b },
       backgroundColor(v) { item.style.backgroundColor = v; return b },
       backgroundOpacity(v) { item.style.backgroundOpacity = v; return b },
       cornerRadius(v) { item.style.cornerRadius = v; return b },
-      padding(v) { item.style.padding = v; return b },
+      padding(v) { item.text.style.padding = v; return b },
       layer(v) { item.layer = v; return b },
       rotation(v) { item.rotation = v; return b },
       locked(v) { item.locked = v; return b },
@@ -91,6 +94,7 @@ vi.mock('./combatRoom.js', () => ({
 import {
   buildTurnActionLabelItem,
   KIND_LABEL,
+  labelPositionFromImageToken,
   resolveTurnActionLabelTarget,
   resolveTurnActionLabelText,
   setupHeroActionLabel,
@@ -99,7 +103,7 @@ import {
 } from './heroActionLabel.js'
 
 async function flushPromises() {
-  for (let i = 0; i < 12; i++) await Promise.resolve()
+  for (let i = 0; i < 16; i++) await Promise.resolve()
 }
 
 beforeEach(() => {
@@ -193,7 +197,21 @@ describe('combatOverlayKey (Nav-Refresh)', () => {
 })
 
 describe('Map-Sprechblase bewegt sich mit dem Charakter-Token', () => {
-  it('hängt das Label über attachedTo an das Token (POSITION aktiv, ROTATION/SCALE entkoppelt)', () => {
+  it('berechnet Position direkt aus Image-Token-Geometrie (inkl. Grid-Offset & Scale)', () => {
+    const pos = labelPositionFromImageToken(
+      {
+        position: { x: 300, y: 400 },
+        image: { width: 256, height: 256 },
+        grid: { dpi: 256, offset: { x: 128, y: 128 } },
+        scale: { x: 1, y: 1 },
+      },
+      150
+    )
+    // Token 150x150 zentriert bei (300, 400) → Oberkante 325, -40 -10 = 275
+    expect(pos).toEqual({ x: 300, y: 275 })
+  })
+
+  it('hängt das Label ungesperrt auf Layer ATTACHMENT an das Token (POSITION aktiv, ROTATION/SCALE entkoppelt)', () => {
     const label = buildTurnActionLabelItem(
       'ang',
       { id: 'hero-a', visible: true },
@@ -201,6 +219,9 @@ describe('Map-Sprechblase bewegt sich mit dem Charakter-Token', () => {
       '#2e7d32'
     )
     expect(label.id).toBe(TURN_ACTION_LABEL_ID)
+    expect(label.layer).toBe('ATTACHMENT')
+    expect(label.locked).toBe(false)
+    expect(label.disableHit).toBe(true)
     expect(label.attachedTo).toBe('hero-a')
     expect(label.disableAttachmentBehavior).toEqual([
       ...TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR,
@@ -210,53 +231,55 @@ describe('Map-Sprechblase bewegt sich mit dem Charakter-Token', () => {
     expect(label.disableAttachmentBehavior).not.toContain('DELETE')
   })
 
-  it('zieht Position + Attachment nach wenn Token bewegt wurde und vermeidet Update-Schleife wenn bereits synchron', async () => {
-    obrState.items = [
-      {
-        id: 'hero-a',
-        name: 'Alrik',
-        visible: true,
-        position: { x: 100, y: 100 },
-        metadata: {
-          [TRACKER_ITEM_META_KEY]: {
-            initiative: '14',
-            krFirstSlotKind: 'ang',
-          },
+  it('folgt bewegtem Image-Token auch wenn getItemBounds veraltet ist, ohne Update-Schleife', async () => {
+    const heroToken = {
+      id: 'hero-a',
+      name: 'Alrik',
+      visible: true,
+      position: { x: 300, y: 400 },
+      image: { width: 256, height: 256 },
+      grid: { dpi: 256, offset: { x: 128, y: 128 } },
+      scale: { x: 1, y: 1 },
+      metadata: {
+        [TRACKER_ITEM_META_KEY]: {
+          initiative: '14',
+          krFirstSlotKind: 'ang',
         },
       },
-    ]
+    }
+    obrState.items = [heroToken]
+    // Absichtlich veraltete Bounds — Image-Geometrie muss gewinnen!
     obrState.boundsById.set('hero-a', {
-      center: { x: 100, y: 100 },
-      height: 100,
+      center: { x: 300, y: 400 },
+      height: 150,
     })
 
     const api = setupHeroActionLabel()
     await flushPromises()
 
     expect(obrState.added.length).toBe(1)
+    expect(obrState.added[0].layer).toBe('ATTACHMENT')
+    expect(obrState.added[0].locked).toBe(false)
     expect(obrState.added[0].attachedTo).toBe('hero-a')
-    expect(obrState.added[0].position).toEqual({ x: 100, y: 0 })
+    expect(obrState.added[0].position).toEqual({ x: 300, y: 275 })
 
-    // Fall 1: Token bewegt sich auf (400, 300), Owlbear bewegt das angehängte Label nativ mit
+    // Fall 1: Charakter bewegt sich nach (700, 600), aber Sprechblase hängt noch auf alter Position
+    // (z. B. Spieler hat Token bewegt) — getItemBounds liefert sogar noch alten Wert!
     obrState.updated.length = 0
-    obrState.boundsById.set('hero-a', {
-      center: { x: 400, y: 300 },
-      height: 100,
-    })
-    const badge = obrState.items.find((i) => i.id === TURN_ACTION_LABEL_ID)
-    badge.position = { x: 400, y: 200 }
+    heroToken.position = { x: 700, y: 600 }
+    for (const fn of obrState.itemsChangeListeners) fn(obrState.items)
+    await flushPromises()
+
+    expect(obrState.updated.length).toBe(1)
+    expect(obrState.updated[0].position).toEqual({ x: 700, y: 475 })
+    expect(obrState.updated[0].attachedTo).toBe('hero-a')
+    expect(obrState.updated[0].locked).toBe(false)
+
+    // Fall 2: Folge-onChange mit bereits synchroner Position → kein weiteres updateItems (keine Schleife!)
+    obrState.updated.length = 0
     for (const fn of obrState.itemsChangeListeners) fn(obrState.items)
     await flushPromises()
     expect(obrState.updated.length).toBe(0)
-
-    // Fall 2: Legacy/gedriftete Position oder fehlendes attachedTo → wird sauber nachgezogen
-    badge.attachedTo = undefined
-    badge.position = { x: 100, y: 0 }
-    for (const fn of obrState.itemsChangeListeners) fn(obrState.items)
-    await flushPromises()
-    expect(obrState.updated.length).toBe(1)
-    expect(obrState.updated[0].position).toEqual({ x: 400, y: 200 })
-    expect(obrState.updated[0].attachedTo).toBe('hero-a')
 
     api.cleanup()
   })

@@ -24,10 +24,13 @@ export const TURN_ACTION_LABEL_ID = 'vierpunkteins/turn-action-label'
 export const TURN_ACTION_GLYPH_ID = 'vierpunkteins/turn-action-glyph'
 const TURN_ACTION_LABEL_META = 'vierpunkteins_kampf.turnActionLabel'
 const TURN_ACTION_OVERLAY_IDS = [TURN_ACTION_LABEL_ID, TURN_ACTION_GLYPH_ID]
+const TURN_ACTION_LAYER = 'ATTACHMENT'
 /**
  * Attachment-Verhalten fuer die Sprechblase: POSITION, VISIBLE und DELETE
- * folgen dem Token nativ in Echtzeit (auch waehrend Spieler ziehen); Rotation,
- * Skalierung, Sperrstatus und Duplizieren bleiben entkoppelt.
+ * folgen dem Token nativ in Echtzeit; Rotation, Skalierung, Sperrstatus und
+ * Duplizieren bleiben entkoppelt. `locked(false)` + `disableHit(true)` sorgen
+ * dafuer, dass Owlbear die Sprechblase beim Ziehen des Tokens mitbewegt, sie
+ * aber nicht versehentlich angeklickt werden kann.
  * @type {readonly import('@owlbear-rodeo/sdk').AttachmentBehavior[]}
  */
 export const TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR = Object.freeze([
@@ -40,6 +43,7 @@ export const TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR = Object.freeze([
 const LABEL_EST_HEIGHT = 40
 const LABEL_GAP = 10
 const POSITION_EPSILON_PX = 1
+const DEFAULT_SCENE_DPI = 150
 
 export { KIND_LABEL }
 
@@ -83,7 +87,7 @@ function tokenItemForLabel(items, target) {
  * @param {{ center: { x: number, y: number }, height?: number }} bounds
  */
 function labelPositionAboveToken(bounds) {
-  const tokenHalfH = (bounds.height ?? 0) / 2
+  const tokenHalfH = Math.abs(Number(bounds.height) || 0) / 2
   return {
     x: bounds.center.x,
     y: bounds.center.y - tokenHalfH - LABEL_EST_HEIGHT - LABEL_GAP,
@@ -91,15 +95,69 @@ function labelPositionAboveToken(bounds) {
 }
 
 /**
- * @param {string} tokenId
+ * Berechnet die Sprechblasen-Position direkt aus den Geometriedaten eines
+ * Image-Tokens (ohne asynchrones `getItemBounds`, das Attachments mit einrechnen
+ * oder nach einem Drag veraltet sein kann).
+ *
+ * @param {any} tokenItem
+ * @param {number} sceneDpi
+ * @returns {{ x: number, y: number } | null}
+ */
+export function labelPositionFromImageToken(tokenItem, sceneDpi = DEFAULT_SCENE_DPI) {
+  const imgW = Number(tokenItem?.image?.width)
+  const imgH = Number(tokenItem?.image?.height)
+  if (!(imgW > 0) || !(imgH > 0)) return null
+  const dpi = Number(sceneDpi) > 0 ? Number(sceneDpi) : DEFAULT_SCENE_DPI
+  const gridDpi = Number(tokenItem?.grid?.dpi) || dpi
+  const dpiScale = dpi / gridDpi
+  const sx = Number(tokenItem?.scale?.x) || 1
+  const sy = Number(tokenItem?.scale?.y) || 1
+  const width = imgW * dpiScale * sx
+  const height = imgH * dpiScale * sy
+  const offsetX = ((Number(tokenItem?.grid?.offset?.x) || 0) / imgW) * width
+  const offsetY = ((Number(tokenItem?.grid?.offset?.y) || 0) / imgH) * height
+  const px = Number(tokenItem?.position?.x) || 0
+  const py = Number(tokenItem?.position?.y) || 0
+  const center = {
+    x: px - offsetX + width / 2,
+    y: py - offsetY + height / 2,
+  }
+  return labelPositionAboveToken({ center, height })
+}
+
+let cachedSceneDpi = DEFAULT_SCENE_DPI
+
+async function readSceneDpi() {
+  if (OBR.isAvailable && OBR.scene?.grid?.getDpi) {
+    try {
+      const dpi = await OBR.scene.grid.getDpi()
+      if (Number.isFinite(dpi) && dpi > 0) cachedSceneDpi = dpi
+    } catch {
+      /* fallback */
+    }
+  }
+  return cachedSceneDpi
+}
+
+/**
+ * @param {import('@owlbear-rodeo/sdk').Item} tokenItem
  * @returns {Promise<{ x: number, y: number } | null>}
  */
-async function resolveLabelPosition(tokenId) {
+async function resolveLabelPosition(tokenItem) {
+  const sceneDpi = await readSceneDpi()
+  const fromImage = labelPositionFromImageToken(tokenItem, sceneDpi)
+  if (fromImage) return fromImage
   try {
-    const bounds = await OBR.scene.items.getItemBounds([tokenId])
+    const bounds = await OBR.scene.items.getItemBounds([tokenItem.id])
     if (bounds?.center) return labelPositionAboveToken(bounds)
   } catch {
     /* fallback */
+  }
+  if (tokenItem?.position) {
+    return {
+      x: Number(tokenItem.position.x) || 0,
+      y: (Number(tokenItem.position.y) || 0) - LABEL_EST_HEIGHT - LABEL_GAP,
+    }
   }
   return null
 }
@@ -128,9 +186,9 @@ export function buildTurnActionLabelItem(kind, tokenItem, position, heroColor) {
     .backgroundOpacity(style.backgroundOpacity)
     .cornerRadius(6)
     .padding(4)
-    .layer('TEXT')
+    .layer(TURN_ACTION_LAYER)
     .rotation(0)
-    .locked(true)
+    .locked(false)
     .disableHit(true)
     .visible(tokenItem.visible !== false)
     .name(ariaName)
@@ -159,6 +217,31 @@ function isSamePosition(a, b) {
   )
 }
 
+function badgeMatchesDesired(existing, desired) {
+  if (!existing || !desired) return false
+  const exTextStyle = existing.text?.style
+  const desTextStyle = desired.text?.style
+  return (
+    existing.layer === desired.layer &&
+    existing.attachedTo === desired.attachedTo &&
+    existing.locked === desired.locked &&
+    existing.disableHit === desired.disableHit &&
+    existing.visible === desired.visible &&
+    (existing.rotation ?? 0) === 0 &&
+    existing.name === desired.name &&
+    hasExpectedAttachmentBehavior(existing) &&
+    isSamePosition(existing.position, desired.position) &&
+    existing.metadata?.turnActionOwnerId === desired.metadata?.turnActionOwnerId &&
+    existing.metadata?.turnActionKind === desired.metadata?.turnActionKind &&
+    existing.text?.plainText === desired.text?.plainText &&
+    exTextStyle?.fillColor === desTextStyle?.fillColor &&
+    exTextStyle?.fontSize === desTextStyle?.fontSize &&
+    exTextStyle?.fontWeight === desTextStyle?.fontWeight &&
+    existing.style?.backgroundColor === desired.style?.backgroundColor &&
+    existing.style?.backgroundOpacity === desired.style?.backgroundOpacity
+  )
+}
+
 let lastOverlayKey = ''
 let lastOverlayOwnerId = ''
 
@@ -176,63 +259,10 @@ async function deleteTurnActionLabelIfPresent(items) {
   lastOverlayOwnerId = ''
 }
 
-/**
- * @param {import('@owlbear-rodeo/sdk').Item[]} items
- * @param {{ ownerId: string, phaseLinkId?: string | null }} target
- */
-async function updateTurnActionLabelPositionOnly(items, target) {
-  if (!isGmSync()) return
-  const existingBadge = items.find((i) => i.id === TURN_ACTION_LABEL_ID)
-  if (!existingBadge) return
-  const tokenItem = tokenItemForLabel(items, target)
-  if (!tokenItem) return
-  const meta = tokenItem.metadata?.[TRACKER_ITEM_META_KEY]
-  const kind = resolvePrimaryKindForNav(meta, target.phaseLinkId ?? null)
-  if (!kind || !shouldShowTurnActionMapBadge(kind)) {
-    await refreshTurnActionLabel(items)
-    return
-  }
-  const heroColor = readHeroBgColor(meta)
-  const style = primaryKindMapStyle(kind, heroColor)
-  const needsVisualRefresh =
-    existingBadge.metadata?.turnActionKind !== kind ||
-    existingBadge.style?.backgroundColor !== style.backgroundColor ||
-    existingBadge.text?.fillColor !== style.fillColor
-  if (needsVisualRefresh) {
-    await refreshTurnActionLabel(items)
-    return
-  }
-  const position = await resolveLabelPosition(target.ownerId)
-  if (!position) return
-  const wantVisible = tokenItem.visible !== false
-  if (
-    existingBadge.attachedTo === tokenItem.id &&
-    hasExpectedAttachmentBehavior(existingBadge) &&
-    isSamePosition(existingBadge.position, position) &&
-    existingBadge.visible === wantVisible &&
-    (existingBadge.rotation ?? 0) === 0
-  ) {
-    return
-  }
-  try {
-    await OBR.scene.items.updateItems([TURN_ACTION_LABEL_ID], (drafts) => {
-      for (const d of drafts) {
-        d.position = position
-        d.attachedTo = tokenItem.id
-        d.disableAttachmentBehavior = [
-          ...TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR,
-        ]
-        d.rotation = 0
-        d.visible = wantVisible
-      }
-    })
-  } catch (e) {
-    console.warn('[vierpunkteins_kampf] Aktions-Symbol Position', e)
-  }
-}
-
 let refreshInFlight = false
 let refreshQueued = false
+/** @type {import('@owlbear-rodeo/sdk').Item[] | null} */
+let queuedItems = null
 
 /**
  * Serialisiert die Map-Badge-Aktualisierung. Ohne diese Sperre wuerden
@@ -248,6 +278,7 @@ let refreshQueued = false
 async function refreshTurnActionLabel(itemsIn) {
   if (refreshInFlight) {
     refreshQueued = true
+    queuedItems = Array.isArray(itemsIn) ? itemsIn : null
     return
   }
   refreshInFlight = true
@@ -256,8 +287,10 @@ async function refreshTurnActionLabel(itemsIn) {
   } finally {
     refreshInFlight = false
     if (refreshQueued) {
+      const nextItems = queuedItems
       refreshQueued = false
-      void refreshTurnActionLabel()
+      queuedItems = null
+      void refreshTurnActionLabel(nextItems ?? undefined)
     }
   }
 }
@@ -290,7 +323,7 @@ async function refreshTurnActionLabelInner(itemsIn) {
   }
   const heroColor = readHeroBgColor(meta)
   const position =
-    (await resolveLabelPosition(target.ownerId)) ??
+    (await resolveLabelPosition(tokenItem)) ??
     tokenItem.position ??
     { x: 0, y: 0 }
   const labelItem = buildTurnActionLabelItem(kind, tokenItem, position, heroColor)
@@ -299,14 +332,20 @@ async function refreshTurnActionLabelInner(itemsIn) {
   const ownerChanged =
     lastOverlayOwnerId !== '' && lastOverlayOwnerId !== target.ownerId
   const keyChanged = lastOverlayKey !== '' && lastOverlayKey !== overlayKey
+  const layerChanged =
+    existingBadge != null && existingBadge.layer !== TURN_ACTION_LAYER
   const needsRecreate =
-    existingGlyph != null || ownerChanged || keyChanged || !existingBadge
+    existingGlyph != null ||
+    ownerChanged ||
+    keyChanged ||
+    layerChanged ||
+    !existingBadge
 
   try {
     if (needsRecreate) {
       await OBR.scene.items.deleteItems(TURN_ACTION_OVERLAY_IDS)
       await OBR.scene.items.addItems([labelItem])
-    } else {
+    } else if (!badgeMatchesDesired(existingBadge, labelItem)) {
       const style = primaryKindMapStyle(kind, heroColor)
       const fontSize = primaryKindMapFontSize(kind)
       const fontWeight = primaryKindMapFontWeight(kind)
@@ -318,15 +357,20 @@ async function refreshTurnActionLabelInner(itemsIn) {
           d.disableAttachmentBehavior = [
             ...TURN_ACTION_DISABLED_ATTACHMENT_BEHAVIOR,
           ]
+          d.layer = TURN_ACTION_LAYER
+          d.locked = false
+          d.disableHit = true
           d.visible = labelItem.visible
           d.name = labelItem.name
           d.metadata = labelItem.metadata
           d.rotation = 0
           if (d.text) {
             d.text.plainText = symbol
-            d.text.fillColor = style.fillColor
-            d.text.fontSize = fontSize
-            d.text.fontWeight = fontWeight
+            if (d.text.style) {
+              d.text.style.fillColor = style.fillColor
+              d.text.style.fontSize = fontSize
+              d.text.style.fontWeight = fontWeight
+            }
           }
           if (d.style) {
             d.style.backgroundColor = style.backgroundColor
@@ -349,23 +393,6 @@ export function scheduleTurnActionMapRefresh() {
 
 export function setupHeroActionLabel() {
   let itemsChangeUnsub = () => {}
-  const scheduleRefresh = (items) => {
-    const combat = getCombat()
-    const key = combatOverlayKey(combat)
-    if (
-      items &&
-      key !== '' &&
-      key === lastOverlayKey &&
-      resolveTurnActionLabelTarget(combat)
-    ) {
-      const target = resolveTurnActionLabelTarget(combat)
-      if (target) {
-        void updateTurnActionLabelPositionOnly(items, target)
-        return
-      }
-    }
-    void refreshTurnActionLabel(items)
-  }
   const unsubCombat = onCombatChange(() => {
     void refreshTurnActionLabel()
   })
@@ -373,7 +400,9 @@ export function setupHeroActionLabel() {
     void refreshTurnActionLabel()
   })
   if (OBR.isAvailable) {
-    itemsChangeUnsub = OBR.scene.items.onChange((items) => scheduleRefresh(items))
+    itemsChangeUnsub = OBR.scene.items.onChange((items) => {
+      void refreshTurnActionLabel(items)
+    })
   }
   void refreshTurnActionLabel()
   return {
@@ -384,6 +413,7 @@ export function setupHeroActionLabel() {
       lastOverlayKey = ''
       lastOverlayOwnerId = ''
       refreshQueued = false
+      queuedItems = null
       void (async () => {
         if (!isGmSync()) return
         try {
