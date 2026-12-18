@@ -4,21 +4,16 @@ import {
   aggregateHeroAutoPenaltyDeltasFromExpandSnapshot,
   applyBundleRemovalCleanup,
   armThirdWoundSidesFromSnapshot,
-  ATTR_THRESHOLD_SPECS,
-  AUTO_ATTR_PREFIX,
   AUTO_MOD_BUNDLE_PREFIX,
   buildHeroAutoModRecords,
   computeAutoTriggerSignature,
-  effectiveAttrForThresholds,
   hasGsZeroPriorityFromSnapshot,
   HERO_EX_AUTO_SUPPRESSED,
   HERO_EX_BUNDLE_ORIGIN,
   HERO_EX_LAST_SAFE_LE,
   patchHeroExModsWithAutoBundles,
   relabelAutoBundleInMods,
-  resolveAttrThresholdMetaForBundle,
   resolveUnfaehigOverlayState,
-  snapshotFromTrackerMeta,
   updateLastSafeLeIfSafe,
 } from './heroAutoMods.js'
 import { cloneDefaultWappenDefs } from './wappenDefs.js'
@@ -966,196 +961,5 @@ describe('updateLastSafeLeIfSafe', () => {
     m.heroExLe = '5'
     updateLastSafeLeIfSafe(m)
     expect(m[HERO_EX_LAST_SAFE_LE]).toBe('20')
-  })
-})
-
-describe('Eigenschafts-Schwellen Auto-Mods (auto-attr-*)', () => {
-  const attrCtx = { round: 1, navIni: 12 }
-
-  it('löst bei leeren Eigenschaftsfeldern keinen Auto-Mod aus', () => {
-    const mods = buildHeroAutoModRecords(
-      snap({
-        mu: '',
-        kl: '',
-        inn: '',
-        ch: '',
-        ff: '',
-        ge: '',
-        ko: '',
-        kk: '',
-      }),
-      attrCtx
-    )
-    expect(
-      mods.filter((m) => String(m.bundleId ?? '').startsWith(AUTO_ATTR_PREFIX))
-    ).toEqual([])
-  })
-
-  it('erzeugt alle 8 Eigenschafts-Schwellen (inkl. Stufe 1 & 2 für GE/KK) mit Code, Effekt-Wort und Regel-Tooltip', () => {
-    const cases = [
-      { field: 'mu', val: '0', code: 'MU ≤ 0', effect: 'Panikstarre', stage: 1, quotePart: 'vollständigen geistigen Zusammenbruch' },
-      { field: 'kl', val: '0', code: 'KL ≤ 0', effect: 'Denkausfall', stage: 1, quotePart: 'Riesenamöbe' },
-      { field: 'inn', val: '-1', code: 'IN ≤ 0', effect: 'Apathie', stage: 1, quotePart: 'Stalagmiten' },
-      { field: 'ch', val: '0', code: 'CH ≤ 0', effect: 'Entseelt', stage: 1, quotePart: 'magischen Aura' },
-      { field: 'ff', val: '0', code: 'FF ≤ 0', effect: 'Gichtlähmung', stage: 1, quotePart: 'gichtartigen Lähmung' },
-      { field: 'ge', val: '4', code: 'GE ≤ 4', effect: 'Gehunfähig', stage: 1, quotePart: 'Delirium' },
-      { field: 'ge', val: '0', code: 'GE ≤ 0', effect: 'Rübenbrei', stage: 2, quotePart: 'Thorwaler Rübenbrei' },
-      { field: 'ko', val: '0', code: 'KO ≤ 0', effect: 'Tod', stage: 1, quotePart: 'Organversagen' },
-      { field: 'kk', val: '4', code: 'KK ≤ 4', effect: 'Immobil', stage: 1, quotePart: 'Delirium' },
-      { field: 'kk', val: '0', code: 'KK ≤ 0', effect: 'Kraftlos', stage: 2, quotePart: 'tulamidischer Weichkäse' },
-    ]
-
-    for (const c of cases) {
-      const s = snap({ ko: '12', [c.field]: c.val })
-      const mods = buildHeroAutoModRecords(s, attrCtx)
-      const bid = `${AUTO_ATTR_PREFIX}${c.field}`
-      const hit = mods.filter((m) => m.bundleId === bid)
-      expect(hit, `${c.field}=${c.val}`).toHaveLength(1)
-      expect(hit[0].label).toBe(c.effect)
-      expect(hit[0].field).toBe(c.field)
-      expect(hit[0].delta).toBe(0)
-      expect(computeAutoTriggerSignature(s, bid)).toBe(c.stage)
-      const info = resolveAttrThresholdMetaForBundle(bid, hit[0].label)
-      expect(info?.code).toBe(c.code)
-      expect(info?.effect).toBe(c.effect)
-      expect(info?.tooltip).toContain(c.quotePart)
-    }
-
-    expect(Object.keys(ATTR_THRESHOLD_SPECS)).toHaveLength(8)
-  })
-
-  it('triggert nicht über den Schwellen (MU=1, GE=5, KK=5)', () => {
-    const mods = buildHeroAutoModRecords(
-      snap({
-        mu: '1',
-        kl: '1',
-        inn: '1',
-        ch: '1',
-        ff: '1',
-        ge: '5',
-        ko: '1',
-        kk: '5',
-      }),
-      attrCtx
-    )
-    expect(
-      mods.filter((m) => String(m.bundleId ?? '').startsWith(AUTO_ATTR_PREFIX))
-    ).toEqual([])
-  })
-
-  it('berücksichtigt aktive manuelle Mods (Delta und Fixwert) sowie Wunden-Auto-Mods', () => {
-    const mDelta = /** @type {Record<string, unknown>} */ ({
-      initiative: 12,
-      heroExLe: '30',
-      heroExLeMax: '30',
-      heroExKo: '12',
-      heroExMu: '10',
-      heroExKk: '6',
-      [HERO_EX_MODS]: [
-        {
-          id: 'man-mu',
-          bundleId: 'b-man-mu',
-          field: 'mu',
-          delta: -10,
-          label: 'Furcht',
-          duration: 3,
-          addedRound: 1,
-          permanent: true,
-        },
-      ],
-    })
-    const sDelta = snapshotFromTrackerMeta(mDelta)
-    expect(effectiveAttrForThresholds(sDelta, 'mu', mDelta, attrCtx)).toBe(0)
-    patchHeroExModsWithAutoBundles(mDelta, sDelta, attrCtx)
-    expect(
-      /** @type {any[]} */ (mDelta[HERO_EX_MODS]).some(
-        (x) => x.bundleId === `${AUTO_ATTR_PREFIX}mu` && x.label === 'Panikstarre'
-      )
-    ).toBe(true)
-
-    // Wunde am Schwertarm gibt KK -2 -> KK 6 wird effektiv 4 (KK ≤ 4 / Immobil)
-    const zones = { ...emptyZones(), schwertarm: { rs: '0', w: 1 } }
-    const sWound = snap({ kk: '6', hitZones: { notiz: '', zones } })
-    const woundMods = buildHeroAutoModRecords(sWound, attrCtx)
-    expect(
-      woundMods.some(
-        (x) => x.bundleId === `${AUTO_ATTR_PREFIX}kk` && x.label === 'Immobil'
-      )
-    ).toBe(true)
-
-    // Manueller Fixwert GE = 0 triggert Stufe 2 (Rübenbrei)
-    const mFixed = /** @type {Record<string, unknown>} */ ({
-      initiative: 12,
-      heroExLe: '30',
-      heroExLeMax: '30',
-      heroExKo: '12',
-      heroExGe: '12',
-      [HERO_EX_MODS]: [
-        {
-          id: 'man-ge-fix',
-          bundleId: 'b-man-ge-fix',
-          field: 'ge',
-          delta: 0,
-          absolute: true,
-          label: 'Versteinert',
-          duration: 1,
-          addedRound: 1,
-          permanent: true,
-        },
-      ],
-    })
-    const sFixed = snapshotFromTrackerMeta(mFixed)
-    patchHeroExModsWithAutoBundles(mFixed, sFixed, attrCtx)
-    expect(
-      /** @type {any[]} */ (mFixed[HERO_EX_MODS]).some(
-        (x) => x.bundleId === `${AUTO_ATTR_PREFIX}ge` && x.label === 'Rübenbrei'
-      )
-    ).toBe(true)
-  })
-
-  it('unterdrückt Stufe 1 nach Entfernen (×), re-triggert aber bei Verschlechterung auf Stufe 2 und nach Erholung', () => {
-    const m = /** @type {Record<string, unknown>} */ ({
-      initiative: 12,
-      heroExLe: '30',
-      heroExLeMax: '30',
-      heroExKo: '12',
-      heroExGe: '4',
-    })
-    const ctx = { round: 1, navIni: 12 }
-    patchHeroExModsWithAutoBundles(m, snapshotFromTrackerMeta(m), ctx)
-    expect(
-      /** @type {any[]} */ (m[HERO_EX_MODS]).some(
-        (x) => x.bundleId === `${AUTO_ATTR_PREFIX}ge` && x.label === 'Gehunfähig'
-      )
-    ).toBe(true)
-
-    // Entfernen per × unterdrückt Stufe 1 ohne GE zu verändern
-    applyBundleRemovalCleanup(m, `${AUTO_ATTR_PREFIX}ge`, ctx)
-    expect(m.heroExGe).toBe('4')
-    expect(m[HERO_EX_AUTO_SUPPRESSED]?.[`${AUTO_ATTR_PREFIX}ge`]).toBe(1)
-    expect(
-      /** @type {any[]} */ (m[HERO_EX_MODS] ?? []).some(
-        (x) => x.bundleId === `${AUTO_ATTR_PREFIX}ge`
-      )
-    ).toBe(false)
-
-    // Absinken auf GE = 0 (Stufe 2) bricht die Unterdrückung -> Rübenbrei erscheint
-    m.heroExGe = '0'
-    patchHeroExModsWithAutoBundles(m, snapshotFromTrackerMeta(m), ctx)
-    expect(
-      /** @type {any[]} */ (m[HERO_EX_MODS]).some(
-        (x) => x.bundleId === `${AUTO_ATTR_PREFIX}ge` && x.label === 'Rübenbrei'
-      )
-    ).toBe(true)
-
-    // Erholung auf GE = 5 entfernt Chip und löscht Unterdrückung
-    m.heroExGe = '5'
-    patchHeroExModsWithAutoBundles(m, snapshotFromTrackerMeta(m), ctx)
-    expect(
-      /** @type {any[]} */ (m[HERO_EX_MODS] ?? []).some(
-        (x) => x.bundleId === `${AUTO_ATTR_PREFIX}ge`
-      )
-    ).toBe(false)
-    expect(m[HERO_EX_AUTO_SUPPRESSED]).toBeUndefined()
   })
 })

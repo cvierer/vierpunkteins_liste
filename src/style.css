@@ -8408,30 +8408,6 @@ select.init-row-extra-select {
   transform: translateX(calc(-0.06rem * var(--init-ui-scale)));
 }
 
-/* Auto-Mod Eigenschaftsschwelle (MU ≤ 0, GE ≤ 4, …): Zeile 1 Code/Schwelle in Rot */
-.init-hero-ex__mod-chip-card__sum-arrow--attr-code {
-  color: #b71c1c;
-  font-weight: 700;
-  font-size: calc(0.33rem * var(--init-ui-scale) * var(--init-hero-mod-scale));
-  letter-spacing: -0.03em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.init-hero-ex__mods-strip--under-mod-btn
-  .init-hero-ex__mod-chip-card__sum-arrow--attr-code {
-  font-size: calc(0.29rem * var(--init-ui-scale) * var(--init-hero-mod-scale));
-}
-
-.init-hero-ex__mods-strip--under-mod-btn
-  .init-hero-ex__mod-chip-card--auto-attr
-  .init-hero-ex__mod-chip-card__label-line {
-  font-size: calc(0.41rem * var(--init-ui-scale) * var(--init-hero-mod-scale));
-  letter-spacing: -0.02em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .init-hero-ex__mod-chip-card__sum-svg {
   display: block;
   width: calc(0.42rem * var(--init-ui-scale));

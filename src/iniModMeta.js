@@ -36,7 +36,6 @@ import {
   HERO_EX_WAPPEN_TEMPLATE,
 } from './wappenDefs.js'
 import {
-  AUTO_ATTR_PREFIX,
   AUTO_AU_BAND_BUNDLE_ID,
   AUTO_MOD_BUNDLE_PREFIX,
   auBand,
@@ -50,7 +49,6 @@ import {
   patchHeroExModsWithAutoBundles,
   refreshAutoBundlesForItem,
   removeBundleWithAutoCleanup,
-  resolveAttrThresholdMetaForBundle,
   resolveUnfaehigOverlayState,
   UNFAEHIG_FIXED_ZERO_FIELDS,
   updateLastSafeLeIfSafe,
@@ -3636,12 +3634,10 @@ export function mountHeroExpandBlock(
       const chip = document.createElement('div')
       const bidStr = o.bundleId ? String(o.bundleId) : ''
       const isAutoLeTawZfw = bidStr === AUTO_LE_TAW_ZFW_BUNDLE_ID
-      const isAutoAttr = !!o.isAutoBundle && bidStr.startsWith(AUTO_ATTR_PREFIX)
       const autoCompactLabel =
         bidStr === AUTO_LE_BAND_BUNDLE_ID ||
         bidStr === AUTO_AU_BAND_BUNDLE_ID ||
-        bidStr.startsWith(AUTO_ZONE_BUNDLE_PREFIX) ||
-        isAutoAttr
+        bidStr.startsWith(AUTO_ZONE_BUNDLE_PREFIX)
       const chipEditable = canEdit && !o.isAutoBundle
 
       chip.className = `init-hero-ex__mod-chip-card ${o.isBundle ? 'init-hero-ex__mod-chip-card--bundle' : ''} ${
@@ -3656,9 +3652,6 @@ export function mountHeroExpandBlock(
       }
       if (isAutoLeTawZfw) {
         chip.classList.add('init-hero-ex__mod-chip-card--auto-le-magic')
-      }
-      if (isAutoAttr) {
-        chip.classList.add('init-hero-ex__mod-chip-card--auto-attr')
       }
       const palRaw = normalizeModChipColor(o.chipColor)
       const palId = o.isAutoBundle ? 'neutral' : palRaw
@@ -3722,12 +3715,6 @@ export function mountHeroExpandBlock(
           'init-hero-ex__mod-chip-card__sum-arrow init-hero-ex__mod-chip-card__sum-arrow--magic'
         arrowWrap.innerHTML = SVG_MOD_CHIP_MAGIC_STAR
         arrowWrap.title = 'Zauber & Talente'
-        arrowWrap.setAttribute('aria-hidden', 'true')
-      } else if (isAutoAttr && o.autoAttrCode) {
-        arrowWrap = document.createElement('span')
-        arrowWrap.className =
-          'init-hero-ex__mod-chip-card__sum-arrow init-hero-ex__mod-chip-card__sum-arrow--attr-code'
-        arrowWrap.textContent = String(o.autoAttrCode)
         arrowWrap.setAttribute('aria-hidden', 'true')
       } else {
         arrowWrap = document.createElement('span')
@@ -4301,10 +4288,6 @@ export function mountHeroExpandBlock(
         const isUnfaehigBundle = bidStr === AUTO_LE_UNFAEHIG_BUNDLE_ID
         const isBlutendBundle = bidStr === AUTO_BLUTEND_BUNDLE_ID
         const isAuBandBundle = bidStr === AUTO_AU_BAND_BUNDLE_ID
-        const isAutoAttrBundle = bidStr.startsWith(AUTO_ATTR_PREFIX)
-        const attrThresholdMeta = isAutoAttrBundle
-          ? resolveAttrThresholdMetaForBundle(bidStr, packLabel)
-          : null
         const zoneIdFromBid = bidStr.startsWith(AUTO_ZONE_BUNDLE_PREFIX)
           ? bidStr.slice(AUTO_ZONE_BUNDLE_PREFIX.length)
           : ''
@@ -4361,20 +4344,15 @@ export function mountHeroExpandBlock(
           detailLines.push(
             'Blutverlust durch 3. Wunde an Torso oder Kopf: jede KR \u22121 LE'
           )
-        } else if (attrThresholdMeta) {
-          detailLines.length = 0
-          detailLines.push(attrThresholdMeta.tooltip)
         } else if (zoneRuleText) {
           detailLines.length = 0
           detailLines.push(zoneRuleText)
         }
         const longSummary = detailLines.join(' \u00B7 ')
         const bundleTitlePfx = packLabel ? `"${packLabel}" — ` : ''
-        const cardTitleBase = attrThresholdMeta
-          ? attrThresholdMeta.tooltip
-          : zoneRuleText
-            ? zoneRuleText
-            : `${bundleTitlePfx}${longSummary}`
+        const cardTitleBase = zoneRuleText
+          ? zoneRuleText
+          : `${bundleTitlePfx}${longSummary}`
         const keepTitleClean =
           String(packLabel ?? '') === 'R.I.P.' ||
           isMagicLeBundle ||
@@ -4383,7 +4361,6 @@ export function mountHeroExpandBlock(
           (isUnfaehigBundle &&
             String(packLabel ?? '') === 'unfähig') ||
           isBlutendBundle ||
-          Boolean(attrThresholdMeta) ||
           Boolean(zoneRuleText)
         const cardTitle = keepTitleClean
           ? cardTitleBase
@@ -4411,7 +4388,6 @@ export function mountHeroExpandBlock(
         mountModListChip(primaryStack, {
           isBundle: true,
           isAutoBundle,
-          autoAttrCode: attrThresholdMeta?.code,
           isFixed: bundleAllFixed,
           bundleId: String(modRec.bundleId),
           label: packLabel,
@@ -5435,20 +5411,8 @@ export function mountHeroExpandBlock(
   const isAuRelatedLiveInput = (inp) =>
     showAuField && (inp === au.inp || inp === auMaxInp)
 
-  /** Eigenschafts-Eingaben: Live-Auto-Mod-Vorschau für Schwellenwerte (≤ 4 / ≤ 0). */
-  const isAttrThresholdLiveInput = (inp) =>
-    inp === mu.inp ||
-    inp === kl.inp ||
-    inp === inn.inp ||
-    inp === ch.inp ||
-    inp === ff.inp ||
-    inp === ge.inp ||
-    inp === kk.inp
-
   const isAutoThresholdLiveInput = (inp) =>
-    isLeRelatedLiveInput(inp) ||
-    isAuRelatedLiveInput(inp) ||
-    isAttrThresholdLiveInput(inp)
+    isLeRelatedLiveInput(inp) || isAuRelatedLiveInput(inp)
 
   const buildLiveLePreviewMeta = () => {
     const cNow = getCombat()
@@ -5458,7 +5422,7 @@ export function mountHeroExpandBlock(
         : null
     const previewMeta = { ...(meta ?? {}) }
     const snapPreview = persistBasisFromGathered(gather())
-    /* Live LE/AU/Eigenschaften in Preview-Meta, damit Auto-Chips sofort erscheinen. */
+    /* Live LE/AU in Preview-Meta, damit Chip-Ringe den aktuellen Balkenstand zeigen. */
     const setPreviewStr = (key, raw) => {
       const t = String(raw ?? '').trim()
       if (t === '') delete previewMeta[key]
@@ -5468,14 +5432,7 @@ export function mountHeroExpandBlock(
     setPreviewStr(HERO_EX_LE_MAX, snapPreview.leMax)
     setPreviewStr(HERO_EX_AU, snapPreview.au)
     setPreviewStr(HERO_EX_AU_MAX, snapPreview.auMax)
-    setPreviewStr(HERO_EX_MU, snapPreview.mu)
-    setPreviewStr(HERO_EX_KL, snapPreview.kl)
-    setPreviewStr(HERO_EX_IN, snapPreview.inn)
-    setPreviewStr(HERO_EX_CH, snapPreview.ch)
-    setPreviewStr(HERO_EX_FF, snapPreview.ff)
-    setPreviewStr(HERO_EX_GE, snapPreview.ge)
     setPreviewStr(HERO_EX_KO, snapPreview.ko)
-    setPreviewStr(HERO_EX_KK, snapPreview.kk)
     patchHeroExModsWithAutoBundles(previewMeta, snapPreview, {
       round: roundNow,
       navIni: readCurrentNavIniGlobal(),

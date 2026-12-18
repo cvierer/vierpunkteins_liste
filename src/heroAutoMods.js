@@ -12,7 +12,6 @@ import {
 import { zoneStageFromWounds } from './heroBlockAutoMod.js'
 import { getCombat } from './combatRoom.js'
 import {
-  activeAbsoluteValueForField,
   effectiveDeltaForField,
   generateModBundleId,
   HERO_EX_MODS,
@@ -49,13 +48,6 @@ const HERO_EX_AU = 'heroExAu'
 const HERO_EX_AU_MAX = 'heroExAuMax'
 const HERO_EX_SHOW_AU = 'heroExShowAu'
 const HERO_EX_KO = 'heroExKo'
-const HERO_EX_MU = 'heroExMu'
-const HERO_EX_KL = 'heroExKl'
-const HERO_EX_IN = 'heroExIn'
-const HERO_EX_CH = 'heroExCh'
-const HERO_EX_FF = 'heroExFf'
-const HERO_EX_GE = 'heroExGe'
-const HERO_EX_KK = 'heroExKk'
 const HERO_EX_GS = 'heroExGs'
 const HERO_EX_WS = 'heroExWs'
 const HERO_EX_LE_THRESHOLD = 'heroExLeThreshold'
@@ -68,130 +60,12 @@ const HERO_EX_WAPPEN_TEMPLATE = 'heroExWappenTemplate'
 
 export const AUTO_MOD_BUNDLE_PREFIX = 'auto-'
 const AUTO_ZONE_PREFIX = `${AUTO_MOD_BUNDLE_PREFIX}zone-`
-export const AUTO_ATTR_PREFIX = `${AUTO_MOD_BUNDLE_PREFIX}attr-`
 const AUTO_LE_BAND_BUNDLE_ID = 'auto-le-band'
 const AUTO_LE_TAW_ZFW_BUNDLE_ID = 'auto-le-tawzfw'
 export const AUTO_LE_UNFAEHIG_BUNDLE_ID = 'auto-le-unfaehig'
 const AUTO_LE_MAXLOSS_BUNDLE_ID = 'auto-le-maxloss'
 export const AUTO_AU_BAND_BUNDLE_ID = 'auto-au-band'
 const AUTO_BLUTEND_BUNDLE_ID = 'auto-blutend'
-
-export const AUTO_ATTR_FIELD_ORDER = Object.freeze([
-  'mu',
-  'kl',
-  'inn',
-  'ch',
-  'ff',
-  'ge',
-  'ko',
-  'kk',
-])
-
-/**
- * Eigenschafts-Schwellen für automatische Status-Mods.
- * Je Feld vom schwereren zum leichteren Schwellenwert sortiert (erster Treffer `eff <= max` gewinnt).
- *
- * @typedef {{ stage: number, max: number, code: string, effect: string, tooltip: string }} AttrThresholdSpec
- * @type {Readonly<Record<string, readonly AttrThresholdSpec[]>>}
- */
-export const ATTR_THRESHOLD_SPECS = Object.freeze({
-  mu: Object.freeze([
-    Object.freeze({
-      stage: 1,
-      max: 0,
-      code: 'MU \u2264 0',
-      effect: 'Panikstarre',
-      tooltip:
-        '\u201EBei MU \u2264 0 erleidet der Held einen vollst\u00E4ndigen geistigen Zusammenbruch (totale Katatonie, Panikstarre oder Bewusstlosigkeit) und ist vollkommen handlungsunf\u00E4hig.\u201C',
-    }),
-  ]),
-  kl: Object.freeze([
-    Object.freeze({
-      stage: 1,
-      max: 0,
-      code: 'KL \u2264 0',
-      effect: 'Denkausfall',
-      tooltip:
-        '\u201EF\u00FCr kurze Zeit (KL 0) verf\u00FCgt der Anwender \u00FCber die unvergleichliche Intelligenz einer Riesenam\u00F6be und ist zu wirklich nichts f\u00E4hig.\u201C',
-    }),
-  ]),
-  inn: Object.freeze([
-    Object.freeze({
-      stage: 1,
-      max: 0,
-      code: 'IN \u2264 0',
-      effect: 'Apathie',
-      tooltip:
-        '\u201EDer Anwender erh\u00E4lt das Einf\u00FChlungs- und Reaktionsverm\u00F6gen eines Stalagmiten (IN 0); es treten vollst\u00E4ndige Apathie und Orientierungslosigkeit ein.\u201C',
-    }),
-  ]),
-  ch: Object.freeze([
-    Object.freeze({
-      stage: 1,
-      max: 0,
-      code: 'CH \u2264 0',
-      effect: 'Entseelt',
-      tooltip:
-        '\u201EV\u00F6lliges Erl\u00F6schen der magischen Aura und Pers\u00F6nlichkeit; das Wesen wirkt entseelt, extrem absto\u00DFend oder vollkommen teilnahmslos.\u201C',
-    }),
-  ]),
-  ff: Object.freeze([
-    Object.freeze({
-      stage: 1,
-      max: 0,
-      code: 'FF \u2264 0',
-      effect: 'Gichtl\u00E4hmung',
-      tooltip:
-        '\u201EF\u00FChrt zu einer gichtartigen L\u00E4hmung der Finger (FF 0); Gegenst\u00E4nde entgleiten den H\u00E4nden und jegliche Feinmotorik f\u00E4llt vollst\u00E4ndig aus.\u201C',
-    }),
-  ]),
-  ge: Object.freeze([
-    Object.freeze({
-      stage: 2,
-      max: 0,
-      code: 'GE \u2264 0',
-      effect: 'R\u00FCbenbrei',
-      tooltip:
-        '\u201EDer Anwender wird so gewandt, als wenn er sich in Thorwaler R\u00FCbenbrei bewegen w\u00FCrde (GE 0); Bewegung und Ausweichen sind unm\u00F6glich.\u201C',
-    }),
-    Object.freeze({
-      stage: 1,
-      max: 4,
-      code: 'GE \u2264 4',
-      effect: 'Gehunf\u00E4hig',
-      tooltip:
-        '\u201EFallen GE oder KK auf 4 oder weniger, kann sich das Opfer nicht mehr selbstst\u00E4ndig fortbewegen. Es kommt zum Delirium.\u201C',
-    }),
-  ]),
-  ko: Object.freeze([
-    Object.freeze({
-      stage: 1,
-      max: 0,
-      code: 'KO \u2264 0',
-      effect: 'Tod',
-      tooltip:
-        '\u201EF\u00E4llt die KO auf 0, stirbt das Opfer an physischem Organversagen, Auszehrung oder k\u00F6rperlichem Zerfall.\u201C',
-    }),
-  ]),
-  kk: Object.freeze([
-    Object.freeze({
-      stage: 2,
-      max: 0,
-      code: 'KK \u2264 0',
-      effect: 'Kraftlos',
-      tooltip:
-        '\u201EDer Anwender ist schlapp wie tulamidischer Weichk\u00E4se (KK 0); v\u00F6llige Muskelschw\u00E4che, der Held kann weder stehen noch eine Waffe heben.\u201C',
-    }),
-    Object.freeze({
-      stage: 1,
-      max: 4,
-      code: 'KK \u2264 4',
-      effect: 'Immobil',
-      tooltip:
-        '\u201EFallen KK oder GE auf 4 oder weniger, kann sich das Opfer nicht mehr selbstst\u00E4ndig fortbewegen. Es kommt zum Delirium.\u201C',
-    }),
-  ]),
-})
 
 const THREE_WOUND_PRIORITY_ZONE_IDS = Object.freeze([
   'kopf',
@@ -692,131 +566,6 @@ export function effectiveAuForThresholds(snap, meta, ctx) {
 }
 
 /**
- * Summiert frische Wunden-Auto-Mod-Deltas für ein Eigenschaftsfeld aus dem Snapshot,
- * ohne unterdrückte Zonen einzurechnen.
- *
- * @param {Record<string, unknown>} snap
- * @param {string} field
- * @param {Record<string, number> | null} suppressed
- * @returns {number}
- */
-function freshWoundAutoDeltaForAttr(snap, field, suppressed) {
-  const wappenDefs = wappenDefsFromSnap(snap)
-  let sum = 0
-  for (const def of wappenDefs) {
-    if (!def.active) continue
-    const w = clampWound(snap.hitZones?.zones?.[def.id]?.w ?? 0)
-    if (w <= 0) continue
-    const bid = `${AUTO_ZONE_PREFIX}${def.id}`
-    if (suppressed && suppressed[bid] === w) continue
-    const deltas = autoModDeltasForWappen(def, w)
-    const d = deltas[field]
-    if (typeof d === 'number' && Number.isFinite(d)) sum += d
-  }
-  return sum
-}
-
-/**
- * Effektiver Eigenschaftswert inkl. aktiver manueller Mods (Fixwert oder Delta)
- * und frischer Wunden-Auto-Mods. Leere Felder liefern `null` (kein Auslöser).
- *
- * @param {Record<string, unknown>} snap
- * @param {string} field — z. B. `'mu'`, `'kl'`, `'inn'`, `'ch'`, `'ff'`, `'ge'`, `'ko'`, `'kk'`
- * @param {Record<string, unknown> | undefined} meta
- * @param {HeroAutoModCtx | undefined} ctx
- * @returns {number | null}
- */
-export function effectiveAttrForThresholds(snap, field, meta, ctx) {
-  const base = parseSignedInt(snap?.[field])
-  if (base === null) return null
-  const suppressed = meta ? readAutoSuppressed(meta) : null
-  const woundDelta = freshWoundAutoDeltaForAttr(snap, field, suppressed)
-  if (!meta) return base + woundDelta
-  const ownerIni = readOwnerIniReferenceForMods(meta)
-  if (!(ownerIni != null && Number.isFinite(ownerIni))) {
-    return base + woundDelta
-  }
-  const round =
-    ctx?.round != null && Number.isFinite(Number(ctx.round))
-      ? Number(ctx.round)
-      : null
-  const navIni =
-    ctx?.navIni === Number.POSITIVE_INFINITY ||
-    ctx?.navIni === Number.NEGATIVE_INFINITY
-      ? ctx.navIni
-      : Number.isFinite(Number(ctx?.navIni))
-        ? Number(ctx.navIni)
-        : null
-  const manualOnly = readHeroExMods(meta).filter(
-    (x) => x && !String(x.bundleId ?? '').startsWith(AUTO_MOD_BUNDLE_PREFIX)
-  )
-  const manualMeta =
-    manualOnly.length > 0 ? { ...meta, [HERO_EX_MODS]: manualOnly } : null
-  if (manualMeta) {
-    const absVal = activeAbsoluteValueForField(
-      manualMeta,
-      field,
-      ownerIni,
-      round,
-      navIni
-    )
-    const manualDelta = effectiveDeltaForField(
-      manualMeta,
-      field,
-      ownerIni,
-      round,
-      navIni
-    )
-    const dMan = Number.isFinite(manualDelta) ? manualDelta : 0
-    if (absVal !== null && Number.isFinite(absVal)) {
-      return absVal + dMan + woundDelta
-    }
-    if (dMan !== 0) {
-      return base + dMan + woundDelta
-    }
-  }
-  return base + woundDelta
-}
-
-/**
- * Liefert die aktivierte Eigenschafts-Schwellen-Spec oder `null`.
- *
- * @param {string} field
- * @param {number | null} effValue
- * @returns {AttrThresholdSpec | null}
- */
-export function resolveAttrThresholdSpec(field, effValue) {
-  if (effValue === null || !Number.isFinite(effValue)) return null
-  const specs = ATTR_THRESHOLD_SPECS[field]
-  if (!specs) return null
-  for (const spec of specs) {
-    if (effValue <= spec.max) return spec
-  }
-  return null
-}
-
-/**
- * Liefert Zeile-1-Code, Zeile-2-Effekt und Tooltip zu einem `auto-attr-*`-Bündel.
- *
- * @param {string} bundleId
- * @param {string} [label]
- * @returns {AttrThresholdSpec | null}
- */
-export function resolveAttrThresholdMetaForBundle(bundleId, label) {
-  const bid = String(bundleId ?? '')
-  if (!bid.startsWith(AUTO_ATTR_PREFIX)) return null
-  const field = bid.slice(AUTO_ATTR_PREFIX.length)
-  const specs = ATTR_THRESHOLD_SPECS[field]
-  if (!specs || specs.length === 0) return null
-  const lbl = String(label ?? '').trim()
-  if (lbl) {
-    const byLabel = specs.find((s) => s.effect === lbl)
-    if (byLabel) return byLabel
-  }
-  return specs[0]
-}
-
-/**
  * @param {Record<string, unknown>} snap
  * @returns {boolean}
  */
@@ -1119,16 +868,6 @@ export function applyBundleRemovalCleanup(m, bundleId, ctx) {
     else m[HERO_EX_AUTO_SUPPRESSED] = sr
   }
 
-  if (hadBundle && autoId && autoId.startsWith(AUTO_ATTR_PREFIX)) {
-    const snapPre = snapshotFromTrackerMeta(m)
-    const sig = computeAutoTriggerSignature(snapPre, autoId, m, ctx)
-    const sr = { ...readAutoSuppressed(m) }
-    if (sig !== null) sr[autoId] = sig
-    else delete sr[autoId]
-    if (Object.keys(sr).length === 0) delete m[HERO_EX_AUTO_SUPPRESSED]
-    else m[HERO_EX_AUTO_SUPPRESSED] = sr
-  }
-
   patchHeroExModsWithAutoBundles(m, snapshotFromTrackerMeta(m), ctx)
 }
 
@@ -1251,12 +990,6 @@ export function computeAutoTriggerSignature(snap, autoBundleId, metaForLe, ctxFo
     }
     return mask === 0 ? null : mask
   }
-  if (bid.startsWith(AUTO_ATTR_PREFIX)) {
-    const field = bid.slice(AUTO_ATTR_PREFIX.length)
-    const eff = effectiveAttrForThresholds(snap, field, metaForLe, ctxForLe)
-    const spec = resolveAttrThresholdSpec(field, eff)
-    return spec ? spec.stage : null
-  }
   return null
 }
 
@@ -1280,14 +1013,7 @@ export function snapshotFromTrackerMeta(m) {
     au: String(m?.[HERO_EX_AU] ?? ''),
     auMax: String(m?.[HERO_EX_AU_MAX] ?? ''),
     showAu: String(m?.[HERO_EX_SHOW_AU] ?? ''),
-    mu: String(m?.[HERO_EX_MU] ?? ''),
-    kl: String(m?.[HERO_EX_KL] ?? ''),
-    inn: String(m?.[HERO_EX_IN] ?? ''),
-    ch: String(m?.[HERO_EX_CH] ?? ''),
-    ff: String(m?.[HERO_EX_FF] ?? ''),
-    ge: String(m?.[HERO_EX_GE] ?? ''),
     ko: String(m?.[HERO_EX_KO] ?? ''),
-    kk: String(m?.[HERO_EX_KK] ?? ''),
     ws: String(m?.[HERO_EX_WS] ?? ''),
     gs: String(m?.[HERO_EX_GS] ?? ''),
     leThreshold: String(m?.[HERO_EX_LE_THRESHOLD] ?? ''),
@@ -1705,18 +1431,6 @@ export function buildHeroAutoModRecords(snap, ctx, metaForLe) {
       'blutend',
       [{ field: 'le', delta: -1 }],
       { accrual: 'round' }
-    )
-  }
-
-  for (const field of AUTO_ATTR_FIELD_ORDER) {
-    const eff = effectiveAttrForThresholds(snap, field, metaForLe, ctx)
-    const spec = resolveAttrThresholdSpec(field, eff)
-    if (!spec) continue
-    pushRows(
-      `${AUTO_ATTR_PREFIX}${field}`,
-      spec.effect,
-      [{ field, delta: 0 }],
-      { includeZero: true }
     )
   }
 
