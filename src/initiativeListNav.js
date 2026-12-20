@@ -85,6 +85,28 @@ export function syncListNavHighlightFromCombat(
     scrollActiveNavRowIntoListView(target, {
       scrollBehavior: opts.scrollBehavior,
     })
+    scheduleActiveNavRowCenter(target, {
+      scrollBehavior: opts.scrollBehavior,
+    })
+  }
+}
+
+/**
+ * Nach Layout (GM-Nav oft mit Folge-Render) die aktive Zeile erneut zentrieren.
+ *
+ * @param {HTMLElement | null | undefined} target
+ * @param {{ scrollBehavior?: 'auto' | 'smooth' }} [opts]
+ */
+export function scheduleActiveNavRowCenter(target, opts = {}) {
+  if (!(target instanceof HTMLElement)) return
+  const run = () => scrollActiveNavRowIntoListView(target, opts)
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      run()
+      requestAnimationFrame(run)
+    })
+  } else {
+    run()
   }
 }
 

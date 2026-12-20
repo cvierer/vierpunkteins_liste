@@ -301,6 +301,7 @@ import {
   mirrorListHostNavIniDataset,
   refreshCurrentNavIniForList,
   refreshNavContextForList,
+  scheduleActiveNavRowCenter,
   scrollActiveNavRowIntoListView,
   syncListNavHighlightFromCombat,
 } from './initiativeListNav.js'
@@ -4298,6 +4299,20 @@ export function setupInitiativeList(element, { onListChange } = {}) {
   let swapLayoutRo = null
   /** Nur bei geändertem Kampf-Zug (Combat-State), nicht bei jedem List-Update oder DOM-Signatur. */
   let lastTurnScrollKey = ''
+  /** Folge-Renders nach GM-Nav (Stempel/KR) dürfen die Zentrierung nicht zurücksetzen. */
+  let navScrollHoldUntil = 0
+  const NAV_SCROLL_HOLD_MS = 480
+
+  const currentTurnScrollKey = (cNow = getCombat()) => {
+    if (!cNow?.started) return ''
+    return `${cNow.roundIntroPending ? 'i' : 'z'}\0${cNow.currentItemId ?? ''}\0${cNow.currentPhaseLinkId ?? ''}\0${cNow.currentTurnSubStep ?? ''}\0${cNow.round}`
+  }
+
+  const markNavScrollHold = () => {
+    navScrollHoldUntil = Date.now() + NAV_SCROLL_HOLD_MS
+  }
+
+  const shouldHoldNavScroll = () => Date.now() < navScrollHoldUntil
 
   let distanceProbeItemId = null
   /** Ursprung Bewegungslinie: letzte Absetz-Position des Helden (Dist aktiv). */
@@ -8991,16 +9006,28 @@ export function setupInitiativeList(element, { onListChange } = {}) {
         lastTurnScrollKey = ''
         return false
       }
-      const turnKey = `${cNow.roundIntroPending ? 'i' : 'z'}\0${cNow.currentItemId ?? ''}\0${cNow.currentPhaseLinkId ?? ''}\0${cNow.currentTurnSubStep ?? ''}\0${cNow.round}`
-      if (turnKey === lastTurnScrollKey) return false
+      const turnKey = currentTurnScrollKey(cNow)
+      const turnChanged = turnKey !== lastTurnScrollKey
+      if (!turnChanged && !shouldHoldNavScroll()) return false
       lastTurnScrollKey = turnKey
+      markNavScrollHold()
       const active = element.querySelector('li.init-row--active')
       if (!active) return false
       scrollActiveNavRowIntoListView(active, { scrollBehavior: 'smooth' })
+      scheduleActiveNavRowCenter(active, { scrollBehavior: 'smooth' })
       return true
     }
 
-    if (shouldRestoreScroll) {
+    const turnKeyAtRender = currentTurnScrollKey(combat)
+    const navTurnChanged =
+      Boolean(combat.started) && turnKeyAtRender !== lastTurnScrollKey
+    if (!combat.started) lastTurnScrollKey = ''
+    else if (navTurnChanged) {
+      lastTurnScrollKey = turnKeyAtRender
+      markNavScrollHold()
+    }
+
+    if (shouldRestoreScroll && !navTurnChanged && !shouldHoldNavScroll()) {
       listScrollEl.scrollTop = savedListScrollTop
     }
     syncListScrollHeight()
@@ -9012,7 +9039,12 @@ export function setupInitiativeList(element, { onListChange } = {}) {
       requestAnimationFrame(() => {
         syncListScrollHeight()
         const didScroll = scrollActiveRowIfTurnChanged()
-        if (!didScroll && shouldRestoreScroll) {
+        if (
+          !didScroll &&
+          shouldRestoreScroll &&
+          !navTurnChanged &&
+          !shouldHoldNavScroll()
+        ) {
           listScrollEl.scrollTop = savedListScrollTop
         }
         runSwapLayout()
@@ -9287,6 +9319,11 @@ export function setupInitiativeList(element, { onListChange } = {}) {
 
     if (likelyIncremental) {
       refreshCurrentNavIniForList(lastItems)
+      const turnKeyNow = currentTurnScrollKey(combatNow)
+      if (turnKeyNow && turnKeyNow !== lastTurnScrollKey) {
+        lastTurnScrollKey = turnKeyNow
+        markNavScrollHold()
+      }
       syncListNavHighlightFromCombat(element, combatNow, {
         scroll: true,
         scrollBehavior: 'auto',
@@ -9383,6 +9420,12 @@ export function setupInitiativeList(element, { onListChange } = {}) {
             prevNavPosition,
             skipStampSync: !actionStampSignatureChangedSinceLastRender(),
           })
+          const activeAfterNav = element.querySelector('li.init-row--active')
+          if (activeAfterNav) {
+            scheduleActiveNavRowCenter(activeAfterNav, {
+              scrollBehavior: 'auto',
+            })
+          }
           listNavPostSyncHook?.(element)
         } else if (items?.length) {
           safeRenderList(items, {
