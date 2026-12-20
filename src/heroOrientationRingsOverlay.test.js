@@ -8,6 +8,7 @@ import {
   markerScenePosition,
   MARKER_H,
   MARKER_OUTSIDE_PADDING,
+  MARKER_W,
   orientationRingIds,
   ORIENTATION_RING_COLOR_FALLBACK,
   resolveRingStrokeColor,
@@ -104,6 +105,11 @@ describe('ringDiameter', () => {
 })
 
 describe('markerOutsideOffset', () => {
+  it('zeichnet das Blickrichtungs-Dreieck groesser', () => {
+    expect(MARKER_W).toBe(36)
+    expect(MARKER_H).toBe(45)
+  })
+
   it('addiert Stroke, halbe Dreieck-Hoehe und Luft', () => {
     expect(markerOutsideOffset()).toBe(3 + MARKER_H / 2 + MARKER_OUTSIDE_PADDING)
   })
