@@ -33,6 +33,7 @@ const obr = vi.hoisted(() => {
           updateItems: vi.fn(async () => {}),
         },
         local: {
+          getItems: vi.fn(async () => []),
           addItems: vi.fn(async (arr) => {
             localAddedItems.push(...arr)
           }),
@@ -261,8 +262,24 @@ describe('Spielerfarben fuer alle wie beim GM', () => {
       { show: true, isGm: false, sceneDpi: 150 }
     )
 
-    expect(localAddedItems.length).toBe(2)
-    expect(localAddedItems[0].style.strokeColor).toBe(foreignColor)
-    expect(localAddedItems[1].style.fillColor).toBe(foreignColor)
+    expect(localAddedItems.length).toBe(6)
+    const colorRing = localAddedItems.find(
+      (it) => it.id === 'vierpunkteins/hero-orientation/ring/tok-foreign'
+    )
+    const colorMarker = localAddedItems.find(
+      (it) => it.id === 'vierpunkteins/hero-orientation/marker/tok-foreign'
+    )
+    expect(colorRing?.style.strokeColor).toBe(foreignColor)
+    expect(colorMarker?.style.fillColor).toBe(foreignColor)
+    expect(
+      localAddedItems.some(
+        (it) => it.style.strokeColor === '#111111' || it.style.fillColor === '#111111'
+      )
+    ).toBe(true)
+    expect(
+      localAddedItems.some(
+        (it) => it.style.strokeColor === '#ffffff' || it.style.fillColor === '#ffffff'
+      )
+    ).toBe(true)
   })
 })

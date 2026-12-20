@@ -17,11 +17,22 @@ export const ORIENTATION_RING_COLOR_FALLBACK = '#9e9e9e'
 export const MARKER_W = 54
 export const MARKER_H = 68
 const RING_DIAMETER_PAD = 1.04
-const RING_STROKE_WIDTH = 6
+export const RING_STROKE_WIDTH = 6
+export const RING_HALO_LIGHT_STROKE = 8
+export const RING_HALO_DARK_STROKE = 10
+export const RING_HALO_LIGHT = '#ffffff'
+export const RING_HALO_DARK = '#111111'
+/** Extra-Kantenlaenge der Dreieck-Kontur (px, auf Breite und Hoehe). */
+export const MARKER_HALO_LIGHT_PAD = 6
+export const MARKER_HALO_DARK_PAD = 10
 /** Abstand Dreieck-Mitte zum aeusseren Ringrand (px). */
 export const MARKER_OUTSIDE_PADDING = 8
 /** DRAWING unter CHARACTER — Name (item.text) bleibt im Vordergrund. */
-const RING_Z_INDEX = -1000
+const RING_HALO_DARK_Z = -1004
+const RING_HALO_LIGHT_Z = -1003
+const RING_Z_INDEX = -1002
+const MARKER_HALO_DARK_Z = -1001
+const MARKER_HALO_LIGHT_Z = -1000
 const MARKER_Z_INDEX = -999
 
 /** @type {Set<string>} */
@@ -71,9 +82,18 @@ export function clearOrientationRingCentersForTests() {
  */
 export function orientationRingIds(tokenId) {
   return {
+    ringHaloDark: `${ORIENTATION_ID_PREFIX}ring-halo-dark/${tokenId}`,
+    ringHaloLight: `${ORIENTATION_ID_PREFIX}ring-halo-light/${tokenId}`,
     ring: `${ORIENTATION_ID_PREFIX}ring/${tokenId}`,
+    markerHaloDark: `${ORIENTATION_ID_PREFIX}marker-halo-dark/${tokenId}`,
+    markerHaloLight: `${ORIENTATION_ID_PREFIX}marker-halo-light/${tokenId}`,
     marker: `${ORIENTATION_ID_PREFIX}marker/${tokenId}`,
   }
+}
+
+/** @param {string} tokenId */
+export function orientationOverlayItemIds(tokenId) {
+  return Object.values(orientationRingIds(tokenId))
 }
 
 /**
@@ -124,8 +144,8 @@ export function ringDiameter(item, sceneDpi) {
  * @param {number} [padding]
  */
 export function markerOutsideOffset(
-  strokeWidth = RING_STROKE_WIDTH,
-  markerHeight = MARKER_H,
+  strokeWidth = RING_HALO_DARK_STROKE,
+  markerHeight = MARKER_H + MARKER_HALO_DARK_PAD,
   padding = MARKER_OUTSIDE_PADDING
 ) {
   return strokeWidth / 2 + markerHeight / 2 + padding
@@ -173,26 +193,70 @@ export function darkenHexColor(hex, factor = 0.72) {
  * @param {number} diameter
  * @param {string} color
  */
-function buildOrientationRing(item, center, diameter, color) {
-  const ids = orientationRingIds(item.id)
+function buildOrientationCircle(
+  item,
+  center,
+  diameter,
+  id,
+  strokeColor,
+  strokeWidth,
+  zIndex,
+  name
+) {
   return buildShape()
-    .id(ids.ring)
+    .id(id)
     .shapeType('CIRCLE')
     .width(diameter)
     .height(diameter)
     .position(center)
-    .strokeColor(color)
-    .strokeOpacity(0.95)
-    .strokeWidth(RING_STROKE_WIDTH)
-    .fillColor(color)
+    .strokeColor(strokeColor)
+    .strokeOpacity(1)
+    .strokeWidth(strokeWidth)
+    .fillColor(strokeColor)
     .fillOpacity(0)
     .layer('DRAWING')
-    .zIndex(RING_Z_INDEX)
+    .zIndex(zIndex)
     .locked(true)
     .disableHit(true)
     .visible(item.visible !== false)
-    .name('Orientierungsring')
+    .name(name)
     .build()
+}
+
+function buildOrientationRing(item, center, diameter, color) {
+  const ids = orientationRingIds(item.id)
+  return [
+    buildOrientationCircle(
+      item,
+      center,
+      diameter,
+      ids.ringHaloDark,
+      RING_HALO_DARK,
+      RING_HALO_DARK_STROKE,
+      RING_HALO_DARK_Z,
+      'Orientierungsring-Kontur'
+    ),
+    buildOrientationCircle(
+      item,
+      center,
+      diameter,
+      ids.ringHaloLight,
+      RING_HALO_LIGHT,
+      RING_HALO_LIGHT_STROKE,
+      RING_HALO_LIGHT_Z,
+      'Orientierungsring-Kontur hell'
+    ),
+    buildOrientationCircle(
+      item,
+      center,
+      diameter,
+      ids.ring,
+      color,
+      RING_STROKE_WIDTH,
+      RING_Z_INDEX,
+      'Orientierungsring'
+    ),
+  ]
 }
 
 /**
@@ -201,6 +265,40 @@ function buildOrientationRing(item, center, diameter, color) {
  * @param {number} diameter
  * @param {string} color
  */
+function buildOrientationTriangle(
+  item,
+  pos,
+  rotation,
+  id,
+  width,
+  height,
+  fillColor,
+  strokeColor,
+  strokeWidth,
+  zIndex,
+  name
+) {
+  return buildShape()
+    .id(id)
+    .shapeType('TRIANGLE')
+    .width(width)
+    .height(height)
+    .position(pos)
+    .rotation(rotation)
+    .fillColor(fillColor)
+    .fillOpacity(1)
+    .strokeColor(strokeColor)
+    .strokeOpacity(strokeWidth > 0 ? 1 : 0)
+    .strokeWidth(strokeWidth)
+    .layer('DRAWING')
+    .zIndex(zIndex)
+    .locked(true)
+    .disableHit(true)
+    .visible(item.visible !== false)
+    .name(name)
+    .build()
+}
+
 function buildOrientationMarker(item, center, diameter, color) {
   const ids = orientationRingIds(item.id)
   const radius = diameter / 2
@@ -211,25 +309,47 @@ function buildOrientationMarker(item, center, diameter, color) {
     rotation,
     markerOutsideOffset()
   )
-  return buildShape()
-    .id(ids.marker)
-    .shapeType('TRIANGLE')
-    .width(MARKER_W)
-    .height(MARKER_H)
-    .position(pos)
-    .rotation(rotation)
-    .fillColor(color)
-    .fillOpacity(1)
-    .strokeColor(darkenHexColor(color))
-    .strokeOpacity(1)
-    .strokeWidth(1)
-    .layer('DRAWING')
-    .zIndex(MARKER_Z_INDEX)
-    .locked(true)
-    .disableHit(true)
-    .visible(item.visible !== false)
-    .name('Blickrichtung')
-    .build()
+  return [
+    buildOrientationTriangle(
+      item,
+      pos,
+      rotation,
+      ids.markerHaloDark,
+      MARKER_W + MARKER_HALO_DARK_PAD,
+      MARKER_H + MARKER_HALO_DARK_PAD,
+      RING_HALO_DARK,
+      RING_HALO_DARK,
+      0,
+      MARKER_HALO_DARK_Z,
+      'Blickrichtung-Kontur'
+    ),
+    buildOrientationTriangle(
+      item,
+      pos,
+      rotation,
+      ids.markerHaloLight,
+      MARKER_W + MARKER_HALO_LIGHT_PAD,
+      MARKER_H + MARKER_HALO_LIGHT_PAD,
+      RING_HALO_LIGHT,
+      RING_HALO_LIGHT,
+      0,
+      MARKER_HALO_LIGHT_Z,
+      'Blickrichtung-Kontur hell'
+    ),
+    buildOrientationTriangle(
+      item,
+      pos,
+      rotation,
+      ids.marker,
+      MARKER_W,
+      MARKER_H,
+      color,
+      darkenHexColor(color),
+      2,
+      MARKER_Z_INDEX,
+      'Blickrichtung'
+    ),
+  ]
 }
 
 /**
@@ -275,8 +395,8 @@ export async function syncHeroOrientationRings(items, options = {}) {
     const diameter = ringDiameter(item, sceneDpi)
     const color = resolveRingStrokeColor(meta)
     overlayItems.push(
-      buildOrientationRing(item, center, diameter, color),
-      buildOrientationMarker(item, center, diameter, color)
+      ...buildOrientationRing(item, center, diameter, color),
+      ...buildOrientationMarker(item, center, diameter, color)
     )
     lastTokenIds.add(item.id)
     lastOrientationCenterByTokenId.set(item.id, { x: center.x, y: center.y })
@@ -287,16 +407,27 @@ export async function syncHeroOrientationRings(items, options = {}) {
 }
 
 export async function hideHeroOrientationRings() {
-  const ids = []
+  const ids = new Set()
   for (const tokenId of lastTokenIds) {
-    const { ring, marker } = orientationRingIds(tokenId)
-    ids.push(ring, marker)
+    for (const id of orientationOverlayItemIds(tokenId)) ids.add(id)
   }
   lastTokenIds.clear()
   lastOrientationCenterByTokenId.clear()
-  if (ids.length === 0) return
+  if (OBR.isAvailable) {
+    try {
+      const local = await OBR.scene.local.getItems()
+      for (const it of local ?? []) {
+        if (typeof it?.id === 'string' && it.id.startsWith(ORIENTATION_ID_PREFIX)) {
+          ids.add(it.id)
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (ids.size === 0) return
   try {
-    await OBR.scene.local.deleteItems(ids)
+    await OBR.scene.local.deleteItems([...ids])
   } catch {
     /* ignore */
   }

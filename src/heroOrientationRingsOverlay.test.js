@@ -7,9 +7,12 @@ import {
   markerOutsideOffset,
   markerScenePosition,
   MARKER_H,
+  MARKER_HALO_DARK_PAD,
   MARKER_OUTSIDE_PADDING,
   MARKER_W,
+  orientationOverlayItemIds,
   orientationRingIds,
+  RING_HALO_DARK_STROKE,
   ORIENTATION_RING_COLOR_FALLBACK,
   resolveRingStrokeColor,
   ringDiameter,
@@ -26,9 +29,14 @@ const sampleImageItem = {
 describe('orientationRingIds', () => {
   it('liefert stabile Ring- und Marker-IDs pro Token', () => {
     expect(orientationRingIds('abc-123')).toEqual({
+      ringHaloDark: 'vierpunkteins/hero-orientation/ring-halo-dark/abc-123',
+      ringHaloLight: 'vierpunkteins/hero-orientation/ring-halo-light/abc-123',
       ring: 'vierpunkteins/hero-orientation/ring/abc-123',
+      markerHaloDark: 'vierpunkteins/hero-orientation/marker-halo-dark/abc-123',
+      markerHaloLight: 'vierpunkteins/hero-orientation/marker-halo-light/abc-123',
       marker: 'vierpunkteins/hero-orientation/marker/abc-123',
     })
+    expect(orientationOverlayItemIds('abc-123')).toHaveLength(6)
   })
 })
 
@@ -111,7 +119,11 @@ describe('markerOutsideOffset', () => {
   })
 
   it('addiert Stroke, halbe Dreieck-Hoehe und Luft', () => {
-    expect(markerOutsideOffset()).toBe(3 + MARKER_H / 2 + MARKER_OUTSIDE_PADDING)
+    expect(markerOutsideOffset()).toBe(
+      RING_HALO_DARK_STROKE / 2 +
+        (MARKER_H + MARKER_HALO_DARK_PAD) / 2 +
+        MARKER_OUTSIDE_PADDING
+    )
   })
 })
 
