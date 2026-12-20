@@ -251,9 +251,9 @@ describe('shouldHideEmptySecondActionRow', () => {
     expect(shouldHideEmptySecondActionRow({}, regLink, runningCtx)).toBe(false)
   })
 
-  it('geschlossen + laufende KR: unset ausblenden', () => {
+  it('geschlossen + laufende KR: leere 2.AO bleibt sichtbar', () => {
     vi.mocked(getRoomSettings).mockReturnValue({ convertLockState: 'closed' })
-    expect(shouldHideEmptySecondActionRow({}, regLink, runningCtx)).toBe(true)
+    expect(shouldHideEmptySecondActionRow({}, regLink, runningCtx)).toBe(false)
     expect(shouldHideEmptySecondActionRow({}, regLink, introCtx)).toBe(false)
   })
 
@@ -267,17 +267,17 @@ describe('shouldHideEmptySecondActionRow', () => {
     ).toBe(false)
   })
 
-  it('auto + erste Phase + Navigation hinter Held: unset ausblenden', () => {
+  it('auto + erste Phase + Navigation hinter Held: leere 2.AO bleibt sichtbar', () => {
     expect(
       shouldHideEmptySecondActionRow(
         { convertAllowFirstPhase: true, initiative: 10 },
         regLink,
         runningCtx
       )
-    ).toBe(true)
+    ).toBe(false)
   })
 
-  it('auto + erste Phase: auf 2.AO-Zug sofort ausblenden (gleiche INI)', () => {
+  it('auto + erste Phase: auf 2.AO-Zug bleibt leere Zeile sichtbar', () => {
     const ctx = buildConvertListVisibilityCtx({
       combatStarted: true,
       roundIntroPending: false,
@@ -299,10 +299,10 @@ describe('shouldHideEmptySecondActionRow', () => {
         ctx,
         'hero-A'
       )
-    ).toBe(true)
+    ).toBe(false)
   })
 
-  it('aktives Navigationsziel nie ausblenden (auto)', () => {
+  it('aktives Navigationsziel bleibt sichtbar (auto)', () => {
     const ctx = buildConvertListVisibilityCtx({
       combatStarted: true,
       roundIntroPending: false,
@@ -320,7 +320,7 @@ describe('shouldHideEmptySecondActionRow', () => {
     ).toBe(false)
   })
 
-  it('aktives Navigationsziel nie ausblenden (geschlossen)', () => {
+  it('geschlossen: auch andere leere 2.AO bleiben sichtbar', () => {
     vi.mocked(getRoomSettings).mockReturnValue({ convertLockState: 'closed' })
     const ctx = buildConvertListVisibilityCtx({
       combatStarted: true,
@@ -332,7 +332,6 @@ describe('shouldHideEmptySecondActionRow', () => {
     expect(
       shouldHideEmptySecondActionRow({}, regLink, ctx, 'hero-1')
     ).toBe(false)
-    // Anderes leeres 2.AO (nicht aktives Ziel) bleibt geschlossen ausgeblendet.
     expect(
       shouldHideEmptySecondActionRow(
         {},
@@ -340,7 +339,7 @@ describe('shouldHideEmptySecondActionRow', () => {
         ctx,
         'hero-1'
       )
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it('auto + erste Phase: auf Mutter-Zug unset sichtbar', () => {

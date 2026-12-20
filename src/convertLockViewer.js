@@ -158,42 +158,21 @@ export function isConvertListAtRoundBoundary(ctx) {
 }
 
 /**
- * Spieler: reguläre 2.AO-Zeile ausblenden (Schloss + leerer Slot).
- * @param {unknown} meta
- * @param {{ id?: string, parentId?: string | null, heroExtra?: string, lhEnd?: boolean }} link
- * @param {ReturnType<typeof buildConvertListVisibilityCtx>} ctx
+ * Weitere Aktionszeilen bleiben für Spieler und SL sichtbar, auch wenn der
+ * Primärslot leer ist. Das Schloss steuert nur die Umwandlung, nicht die Anzeige.
+ *
+ * @param {unknown} _meta
+ * @param {{ id?: string, parentId?: string | null, heroExtra?: string, lhEnd?: boolean }} _link
+ * @param {ReturnType<typeof buildConvertListVisibilityCtx> | null | undefined} _ctx
+ * @param {string | null | undefined} [_ownerItemId]
  */
-/**
- * @param {string | null | undefined} [ownerItemId]
- */
-export function shouldHideEmptySecondActionRow(meta, link, ctx, ownerItemId = null) {
-  if (isGmSync()) return false
-  if (!ctx || !isRegularZaoRootLink(link)) return false
-  // Aktives Navigationsziel nie verstecken — sonst fehlt die markierbare Zeile
-  // und die Nav-Markierung verschwindet (z. B. in der L.H.-End-KR).
-  if (
-    ctx.rowActiveId &&
-    ownerItemId === ctx.rowActiveId &&
-    ctx.rowActivePhaseLinkId === link.id
-  ) {
-    return false
-  }
-  if (!isRegularZaoUnset(meta, link)) return false
-  if (isConvertListAtRoundBoundary(ctx)) return false
-
-  const lock = getRoomSettings().convertLockState
-  if (lock === 'open') return false
-  if (lock === 'closed') return true
-
-  if (isHeroConvertAnytimeMode(meta)) return false
-  const convertAllowed = isHeroConvertAllowedForViewer(
-    meta,
-    ctx.rowActiveId,
-    ctx.rowActivePhaseLinkId,
-    ctx.currentNavIni,
-    { ownerItemId, visibilityCtx: ctx }
-  )
-  return !convertAllowed
+export function shouldHideEmptySecondActionRow(
+  _meta,
+  _link,
+  _ctx,
+  _ownerItemId = null
+) {
+  return false
 }
 
 /**

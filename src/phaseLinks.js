@@ -426,7 +426,7 @@ function findZaoRootLink(link, links) {
   return cur
 }
 
-/** Regulaere 2.AO nach Schloss; z.AT nur via {@link shouldShowHeroExtraLink}. */
+/** Reguläre 2.AO immer sichtbar; z.AT nur via {@link shouldShowHeroExtraLink}. */
 export function shouldShowPhaseLinkInList(
   meta,
   link,

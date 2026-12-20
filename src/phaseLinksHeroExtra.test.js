@@ -102,7 +102,7 @@ describe('shouldShowPhaseLinkInList', () => {
     ).toBe(false)
   })
 
-  it('blendet unset 2.AO bei geschlossenem Schloss aus (Spieler-Kontext)', () => {
+  it('zeigt unset 2.AO auch bei geschlossenem Schloss (Spieler-Kontext)', () => {
     const ctx = buildConvertListVisibilityCtx({
       combatStarted: true,
       roundIntroPending: false,
@@ -116,6 +116,6 @@ describe('shouldShowPhaseLinkInList', () => {
         { id: 'reg', parentId: null },
         ctx
       )
-    ).toBe(false)
+    ).toBe(true)
   })
 })
