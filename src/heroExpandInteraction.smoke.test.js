@@ -127,9 +127,8 @@ describe('mountHeroExpandBlock – interaktives Verhalten', () => {
     atInp.dispatchEvent(new Event('input', { bubbles: true }))
     atInp.dispatchEvent(new Event('blur', { bubbles: true }))
 
-    // Blur: setTimeout(45) → commit → schedulePersistHeroExpand setTimeout(320).
+    // Blur: setTimeout(45) → commit → sofortiger Flush (getItems → updateItems).
     vi.advanceTimersByTime(60)
-    vi.advanceTimersByTime(360)
 
     // Async-IIFE in flushPersistHeroExpand (getItems → updateItems) abarbeiten.
     for (let i = 0; i < 12; i++) await Promise.resolve()
@@ -138,6 +137,45 @@ describe('mountHeroExpandBlock – interaktives Verhalten', () => {
       [itemId],
       expect.any(Function)
     )
+  })
+
+  it('persistiert IB schon während der Eingabe, ohne den Block zu verlassen', async () => {
+    const itemId = 'persist-ib-live'
+    const container = mountEdit(itemId)
+    const ibInp = container.querySelector(`#hero-ex-${itemId}-ib`)
+    expect(ibInp).toBeInstanceOf(HTMLInputElement)
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+
+    ibInp.value = '14'
+    ibInp.dispatchEvent(new Event('input', { bubbles: true }))
+
+    await vi.advanceTimersByTimeAsync(320)
+    for (let i = 0; i < 12; i++) await Promise.resolve()
+
+    expect(obr.default.scene.items.updateItems).toHaveBeenCalledWith(
+      [itemId],
+      expect.any(Function)
+    )
+  })
+
+  it('lässt ungespeicherte IB-Eingaben bei Remote-Sync stehen, solange Persist pending ist', async () => {
+    const itemId = 'persist-ib-remote'
+    const container = mountEdit(itemId, makeMeta({ heroExIb: '' }))
+    const ibInp = container.querySelector(`#hero-ex-${itemId}-ib`)
+    expect(ibInp).toBeInstanceOf(HTMLInputElement)
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    ibInp.value = '11'
+    ibInp.dispatchEvent(new Event('input', { bubbles: true }))
+
+    const { HERO_EXPAND_BODY_SYNC } = await import('./heroExMetaKeys.js')
+    const sync = container[HERO_EXPAND_BODY_SYNC]
+    expect(typeof sync).toBe('function')
+    const kept = sync(makeMeta({ heroExIb: '' }), true)
+    expect(kept).toBe(true)
+    expect(ibInp.value).toBe('11')
   })
 
   it('rendert einen Mod-Chip mit Summe fuer einen aktiven Mod (Strip + Layout-Sync ohne Throw)', () => {

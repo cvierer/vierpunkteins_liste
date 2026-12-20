@@ -204,4 +204,62 @@ describe('GM sieht Wunden-Klicks eines Spielers im Heldenblock', () => {
 
     teardown()
   })
+
+  it('übernimmt IB/BE/W6 eines Spielers live in den beim GM offenen Heldenblock', async () => {
+    const { TRACKER_ITEM_META_KEY } = await import('./participants.js')
+    const { setupInitiativeList } = await import('./initiativeList.js')
+
+    const makeHero = (metaExtra = {}) => ({
+      id: 'hero-player-ib',
+      name: 'Spielerheld',
+      visible: true,
+      createdUserId: 'player-a',
+      metadata: {
+        [TRACKER_ITEM_META_KEY]: {
+          initiative: '14',
+          phases: { links: [] },
+          heroExLe: '30',
+          heroExLeMax: '30',
+          ...metaExtra,
+        },
+      },
+    })
+
+    obr.items.length = 0
+    obr.items.push(makeHero())
+
+    const ul = buildListScaffold()
+    const teardown = setupInitiativeList(ul)
+    await flushPromises()
+
+    const expandBtn = ul.querySelector(
+      'li[data-item-id="hero-player-ib"] .init-row-expand-toggle'
+    )
+    expect(expandBtn).not.toBeNull()
+    expandBtn.click()
+    await flushPromises()
+
+    let row = ul.querySelector('li[data-item-id="hero-player-ib"]')
+    expect(row.querySelector('#hero-ex-hero-player-ib-ib')?.value).toBe('')
+    expect(row.querySelector('#hero-ex-hero-player-ib-be')?.value).toBe('')
+    expect(row.querySelector('#hero-ex-hero-player-ib-w6')?.value).toBe('')
+
+    obr.items.length = 0
+    obr.items.push(
+      makeHero({
+        heroExIb: '12',
+        heroExBe: '2',
+        heroExW6: '4',
+      })
+    )
+    for (const fn of itemsChangeListeners) fn(obr.items)
+    await flushPromises()
+
+    row = ul.querySelector('li[data-item-id="hero-player-ib"]')
+    expect(row.querySelector('#hero-ex-hero-player-ib-ib')?.value).toBe('12')
+    expect(row.querySelector('#hero-ex-hero-player-ib-be')?.value).toBe('2')
+    expect(row.querySelector('#hero-ex-hero-player-ib-w6')?.value).toBe('4')
+
+    teardown()
+  })
 })

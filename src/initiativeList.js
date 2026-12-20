@@ -7509,8 +7509,12 @@ export function setupInitiativeList(element, { onListChange } = {}) {
     const bodies = host.querySelectorAll('.init-row-extra-panel__body')
     /** @type {Promise<void>[]} */
     const tasks = []
+    const activeEl = document.activeElement
     for (const body of bodies) {
-      if (!body[HERO_EXPAND_HAS_PENDING_INPUT]) continue
+      const pending = Boolean(body[HERO_EXPAND_HAS_PENDING_INPUT])
+      const focusedInside =
+        activeEl instanceof HTMLElement && body.contains(activeEl)
+      if (!pending && !focusedInside) continue
       const fn = body[HERO_EXPAND_BODY_FLUSH]
       if (typeof fn === 'function') tasks.push(fn())
     }

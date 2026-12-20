@@ -5500,7 +5500,8 @@ export function mountHeroExpandBlock(
       if (pending) container[HERO_EXPAND_HAS_PENDING_INPUT] = true
       else delete container[HERO_EXPAND_HAS_PENDING_INPUT]
     },
-    onFlush: async (snapshot, gen) => {
+    onFlush: async (_snapshot, gen) => {
+      if (!persistController.isCurrent(gen)) return
       const c = getCombat()
       const round =
         c?.started && Number.isFinite(Number(c.round)) ? Number(c.round) : null
@@ -5514,14 +5515,21 @@ export function mountHeroExpandBlock(
       } catch (_) {
         /* Szene kurz nicht lesbar — Mount-/Preview-meta nutzen */
       }
+      if (!persistController.isCurrent(gen)) return
+      /* Live aus den Kästchen lesen: zwischen Schedule und Flush kann weitergetippt worden sein. */
+      const liveGathered =
+        container instanceof HTMLElement && container.isConnected
+          ? gather()
+          : _snapshot
       const snap = basisHeroExpandSnapshotFromDisplayed(
         metaForBasis,
-        snapshot,
+        liveGathered,
         ownerIniNum,
         round,
         navIni
       )
       await applyHeroExpandFields(itemId, snap)
+      if (!persistController.isCurrent(gen)) return
       await refreshModStripFromScene()
     },
   })
@@ -5530,7 +5538,10 @@ export function mountHeroExpandBlock(
     persistController.schedule(snapshot)
   }
   const cancelPendingPersistHeroExpand = () => {
-    persistController.cancel()
+    persistController.bumpGeneration()
+  }
+  const flushPersistHeroExpandNow = () => {
+    persistController.flush()
   }
 
   /** Vor Listen-Remount: Debounce abbrechen, Szene-Meta einlesen, Kästchen sofort persistieren. */
@@ -5804,6 +5815,7 @@ export function mountHeroExpandBlock(
     }
     syncSpTzHistoryButtons()
     schedulePersistHeroExpand(gSynced)
+    flushPersistHeroExpandNow()
   }
 
   const applySpTzPairToScene = async (pair) => {
@@ -5947,6 +5959,9 @@ export function mountHeroExpandBlock(
   for (const inp of liveInputs) {
     inp.addEventListener('input', () => {
       markHeroInteraction()
+      /* Sofort als ungespeichert markieren und debounced schreiben — sonst
+         gehen IB/BE/W6 verloren, bis der Block verlassen oder Wunden geklickt werden. */
+      schedulePersistHeroExpand(gather())
       // Sofort: Malus-Hervorhebung an aktuellen LE/Wunden-Werten (ohne auf
       // die 4s-Debounce von syncLeThreshold / Popover zu warten).
       refreshComputedPenaltyHighlights()
@@ -6000,19 +6015,20 @@ export function mountHeroExpandBlock(
         scheduleLiveDerivedRefresh(inp, previewMeta ?? undefined)
       }
     })
-    inp.addEventListener('blur', (e) => {
-      const relatedNext =
-        e instanceof FocusEvent && e.relatedTarget instanceof HTMLElement
-          ? e.relatedTarget
-          : null
-      // Beim Wechsel zwischen Hero-Feldern nicht sofort committen:
-      // ein unmittelbarer Remount kann den ersten Klick/Tastendruck "fressen".
-      if (relatedNext && root.contains(relatedNext)) return
+    inp.addEventListener('blur', () => {
       window.setTimeout(() => {
-        const active = document.activeElement
-        if (active instanceof HTMLElement && root.contains(active)) return
-        if (Date.now() - lastPointerDownInsideAt < 180) return
+        /* Auch beim Wechsel zwischen Heldenfeldern persistieren: IB→BE→W6
+           darf nicht ungeschrieben bleiben, bis der Block verlassen wird. */
         commit()
+        const active = document.activeElement
+        if (active instanceof HTMLElement && root.contains(active)) {
+          scheduleHeroRowLayoutAfterIdle()
+          return
+        }
+        if (Date.now() - lastPointerDownInsideAt < 180) {
+          scheduleHeroRowLayoutAfterIdle()
+          return
+        }
         scheduleHeroRowLayoutAfterIdle()
       }, 45)
     })
@@ -6055,8 +6071,24 @@ export function mountHeroExpandBlock(
     applyKrFieldRed()
   }
   document.addEventListener('visibilitychange', onVisEdit)
+  const flushHeroExpandOnHide = () => {
+    if (!root.isConnected) return
+    if (
+      container instanceof HTMLElement &&
+      container[HERO_EXPAND_HAS_PENDING_INPUT]
+    ) {
+      commit()
+    }
+  }
+  const onVisPersist = () => {
+    if (document.visibilityState === 'hidden') flushHeroExpandOnHide()
+  }
+  document.addEventListener('visibilitychange', onVisPersist)
+  window.addEventListener('pagehide', flushHeroExpandOnHide)
   const clearMalusStatePoll = () => {
     document.removeEventListener('visibilitychange', onVisEdit)
+    document.removeEventListener('visibilitychange', onVisPersist)
+    window.removeEventListener('pagehide', flushHeroExpandOnHide)
     if (contAny.__v4MalusPollTimer != null) {
       clearInterval(contAny.__v4MalusPollTimer)
       contAny.__v4MalusPollTimer = null
