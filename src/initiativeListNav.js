@@ -82,11 +82,48 @@ export function syncListNavHighlightFromCombat(
   }
   applyNavActiveRowClasses(target, combat)
   if (scroll) {
-    target.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-      behavior: opts.scrollBehavior === 'smooth' ? 'smooth' : 'auto',
+    scrollActiveNavRowIntoListView(target, {
+      scrollBehavior: opts.scrollBehavior,
     })
+  }
+}
+
+/**
+ * Aktive Nav-Zeile in der scrollbaren Liste halten: wenn sinnvoll mittig,
+ * damit Zeilen unterhalb lesbar bleiben. Scrollt nur `.initiative-list-scroll`.
+ *
+ * @param {HTMLElement | null | undefined} target
+ * @param {{ scrollBehavior?: 'auto' | 'smooth' }} [opts]
+ */
+export function scrollActiveNavRowIntoListView(target, opts = {}) {
+  if (!(target instanceof HTMLElement)) return
+  const scrollEl = target.closest('.initiative-list-scroll')
+  if (!(scrollEl instanceof HTMLElement)) return
+
+  const viewH = scrollEl.clientHeight
+  const contentH = scrollEl.scrollHeight
+  if (!(viewH > 0) || contentH <= viewH + 1) return
+
+  const header =
+    target.querySelector(':scope > .init-row-main') instanceof HTMLElement
+      ? /** @type {HTMLElement} */ (target.querySelector(':scope > .init-row-main'))
+      : target
+  const scrollRect = scrollEl.getBoundingClientRect()
+  const rowRect = header.getBoundingClientRect()
+  if (!(rowRect.height > 0) && !(scrollRect.height > 0)) return
+
+  const rowOffsetTop =
+    rowRect.top - scrollRect.top + scrollEl.scrollTop
+  const rowCenter = rowOffsetTop + Math.max(rowRect.height, 1) / 2
+  const maxTop = Math.max(0, contentH - viewH)
+  const nextTop = Math.max(0, Math.min(maxTop, rowCenter - viewH / 2))
+  if (Math.abs(scrollEl.scrollTop - nextTop) < 1) return
+
+  const behavior = opts.scrollBehavior === 'smooth' ? 'smooth' : 'auto'
+  if (typeof scrollEl.scrollTo === 'function') {
+    scrollEl.scrollTo({ top: nextTop, behavior })
+  } else {
+    scrollEl.scrollTop = nextTop
   }
 }
 

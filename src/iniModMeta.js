@@ -5513,7 +5513,12 @@ export function mountHeroExpandBlock(
   const persistController = createHeroExpandPersistController({
     debounceMs: 320,
     onPending: (pending) => {
-      if (!(container instanceof HTMLElement)) return
+      if (
+        typeof HTMLElement === 'undefined' ||
+        !(container instanceof HTMLElement)
+      ) {
+        return
+      }
       if (pending) container[HERO_EXPAND_HAS_PENDING_INPUT] = true
       else delete container[HERO_EXPAND_HAS_PENDING_INPUT]
     },

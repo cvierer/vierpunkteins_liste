@@ -59,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   // Erst Real-Timer zurueck, dann rAF-Spy loesen (Reihenfolge vermeidet,
   // dass Fake-Timer den rAF-Spy ueberschreiben/entfernen).
+  vi.clearAllTimers()
   vi.useRealTimers()
   rafSpy?.mockRestore()
   document.body.innerHTML = ''

@@ -301,6 +301,7 @@ import {
   mirrorListHostNavIniDataset,
   refreshCurrentNavIniForList,
   refreshNavContextForList,
+  scrollActiveNavRowIntoListView,
   syncListNavHighlightFromCombat,
 } from './initiativeListNav.js'
 import {
@@ -8995,11 +8996,7 @@ export function setupInitiativeList(element, { onListChange } = {}) {
       lastTurnScrollKey = turnKey
       const active = element.querySelector('li.init-row--active')
       if (!active) return false
-      active.scrollIntoView({
-        block: 'nearest',
-        inline: 'nearest',
-        behavior: 'smooth',
-      })
+      scrollActiveNavRowIntoListView(active, { scrollBehavior: 'smooth' })
       return true
     }
 
