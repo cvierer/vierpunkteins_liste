@@ -23,9 +23,9 @@ import {
 
 export const VITAL_BAR_ID_PREFIX = 'vierpunkteins/hero-vital/'
 export const VITAL_BAR_W = 112
-export const BAR_H = 6
+export const BAR_H = 8
 const BAR_GAP = 2
-const BAR_ABOVE = 5
+export const BAR_ABOVE = 9
 export const BAR_INSET = 1
 const ATTACHMENT_BEHAVIOR = Object.freeze([
   'ROTATION',

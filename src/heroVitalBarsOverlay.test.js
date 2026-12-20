@@ -12,6 +12,7 @@ vi.mock('./editAccess.js', () => ({
 }))
 
 const {
+  BAR_ABOVE,
   BAR_H,
   BAR_INSET,
   parseVitalNumber,
@@ -85,6 +86,11 @@ describe('shouldShowVitalBarsForItem', () => {
     expect(VITAL_BAR_W).toBe(112)
   })
 
+  it('setzt die Map-Balken etwas höher und etwas dicker', () => {
+    expect(BAR_H).toBe(8)
+    expect(BAR_ABOVE).toBe(9)
+  })
+
   it('setzt RECTANGLE-Top-Left so, dass der Balken mittig über dem Token sitzt', () => {
     const layout = {
       center: { x: 100, y: 200 },
@@ -95,7 +101,7 @@ describe('shouldShowVitalBarsForItem', () => {
     expect(geo.bgX).toBe(100 - VITAL_BAR_W / 2)
     expect(geo.bgX + geo.bgW / 2).toBe(100)
     expect(geo.bgW).toBe(VITAL_BAR_W)
-    expect(geo.y + BAR_H).toBeLessThan(layout.tokenTop)
+    expect(geo.y + BAR_H).toBe(layout.tokenTop - BAR_ABOVE)
   })
 
   it('hält die Füllung im Balken, links bündig und prozentual einheitlich', () => {
