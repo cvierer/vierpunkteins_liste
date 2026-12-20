@@ -195,6 +195,44 @@ describe('mountHeroExpandBlock – interaktives Verhalten', () => {
 
     const written = obr.items[0]?.metadata?.['vierpunkteins_kampf.tracker/metadata']
     expect(written?.heroExW6).toBe('3')
+    expect(Number(written?.heroExRev)).toBeGreaterThan(0)
+  })
+
+  it('setzt Rüstungskästchen nach Persist nicht auf stale Remote-Meta zurück', async () => {
+    const itemId = 'persist-rs-stale'
+    const meta = makeMeta({ hzKopfRs: '2', heroExRev: 1 })
+    obr.items.length = 0
+    obr.items.push({
+      id: itemId,
+      metadata: { 'vierpunkteins_kampf.tracker/metadata': { ...meta } },
+    })
+    obr.default.scene.items.updateItems.mockImplementation(async (_ids, fn) => {
+      const drafts = obr.items.map((it) => structuredClone(it))
+      fn(drafts)
+      obr.items.length = 0
+      obr.items.push(...drafts)
+    })
+    obr.default.scene.items.getItems.mockImplementation(async () => obr.items)
+
+    const container = mountEdit(itemId, meta)
+    const rsInp = container.querySelector(`#hero-ex-${itemId}-hz-kopf-rs`)
+    expect(rsInp).toBeInstanceOf(HTMLInputElement)
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    rsInp.focus()
+    rsInp.value = '4'
+    rsInp.dispatchEvent(new Event('input', { bubbles: true }))
+    rsInp.dispatchEvent(new Event('blur', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(60)
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+
+    expect(rsInp.value).toBe('4')
+    const { HERO_EXPAND_BODY_SYNC } = await import('./heroExMetaKeys.js')
+    const sync = container[HERO_EXPAND_BODY_SYNC]
+    expect(typeof sync).toBe('function')
+    sync({ ...meta, hzKopfRs: '2', heroExRev: 1 }, true)
+    expect(rsInp.value).toBe('4')
   })
 
   it('persistiert alle zentralen Heldenfelder nach Feldwechsel in die Szene-Meta', async () => {

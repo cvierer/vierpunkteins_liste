@@ -48,6 +48,8 @@ export const HERO_EX_GE = 'heroExGe'
 export const HERO_EX_KK = 'heroExKk'
 /** Behinderung (BE) */
 export const HERO_EX_BE = 'heroExBe'
+/** Monotoner Schreibzähler für Heldenblock-Sync (höhere Zahl gewinnt gegen stale Refetch). */
+export const HERO_EX_REV = 'heroExRev'
 /** @deprecated Nur Lesen/Migration, nicht mehr in der UI */
 export const HERO_EX_AMOD = 'heroExAMod'
 /** @deprecated Nur Lesen/Migration */

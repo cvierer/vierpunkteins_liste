@@ -95,6 +95,8 @@ afterEach(() => {
   rafSpy?.mockRestore()
   document.body.innerHTML = ''
   vi.clearAllMocks()
+  obr.default.scene.items.getItems.mockImplementation(async () => obr.items)
+  obr.default.scene.items.updateItems.mockImplementation(async () => {})
 })
 
 describe('Helden-Einstellungen Zusatzfeld-Label', () => {
@@ -337,6 +339,111 @@ describe('GM sieht Wunden-Klicks eines Spielers im Heldenblock', () => {
     expect(
       obr.items[0]?.metadata?.[TRACKER_ITEM_META_KEY]?.heroExW6
     ).toBe('5')
+
+    teardown()
+  })
+
+  it('übernimmt PA/AW/IB/BE/W6/Eigenschaften trotz veraltetem getItems-Refetch', async () => {
+    const { TRACKER_ITEM_META_KEY } = await import('./participants.js')
+    const { setupInitiativeList } = await import('./initiativeList.js')
+    const { hzRsKey } = await import('./hitZoneMeta.js')
+
+    const makeHero = (metaExtra = {}) => ({
+      id: 'hero-player-fields',
+      name: 'Spielerheld',
+      visible: true,
+      createdUserId: 'player-a',
+      metadata: {
+        [TRACKER_ITEM_META_KEY]: {
+          initiative: '14',
+          phases: { links: [] },
+          heroExLe: '30',
+          heroExLeMax: '30',
+          heroExPa: '10',
+          heroExA: '8',
+          heroExIb: '11',
+          heroExBe: '1',
+          heroExW6: '6',
+          heroExMu: '13',
+          heroExKl: '12',
+          heroExIn: '11',
+          heroExCh: '10',
+          heroExFf: '9',
+          heroExGe: '12',
+          heroExKo: '14',
+          heroExKk: '13',
+          heroExMr: '4',
+          heroExWs: '7',
+          [hzRsKey('kopf')]: '2',
+          heroExRev: 1,
+          ...metaExtra,
+        },
+      },
+    })
+
+    const stale = [makeHero()]
+    obr.items.length = 0
+    obr.items.push(...stale)
+    obr.default.scene.items.getItems.mockImplementation(async () => stale)
+
+    const ul = buildListScaffold()
+    const teardown = setupInitiativeList(ul)
+    await flushPromises()
+
+    ul.querySelector(
+      'li[data-item-id="hero-player-fields"] .init-row-expand-toggle'
+    ).click()
+    await flushPromises()
+
+    const fresh = [
+      makeHero({
+        heroExPa: '7',
+        heroExA: '6',
+        heroExIb: '12',
+        heroExBe: '2',
+        heroExW6: '3',
+        heroExMu: '14',
+        heroExKl: '13',
+        heroExIn: '12',
+        heroExCh: '11',
+        heroExFf: '10',
+        heroExGe: '13',
+        heroExKo: '15',
+        heroExKk: '14',
+        heroExMr: '5',
+        heroExWs: '6',
+        [hzRsKey('kopf')]: '4',
+        heroExRev: 2,
+      }),
+    ]
+    for (const fn of itemsChangeListeners) fn(fresh)
+    await flushPromises()
+    await flushPromises()
+
+    const row = ul.querySelector('li[data-item-id="hero-player-fields"]')
+    const expectVal = (suf, val) => {
+      const el = row?.querySelector(`#hero-ex-hero-player-fields-${suf}`)
+      expect(el, `missing #hero-ex-hero-player-fields-${suf}`).toBeTruthy()
+      expect(el?.value, suf).toBe(val)
+    }
+    expectVal('pa', '7')
+    expectVal('a', '6')
+    expectVal('ib', '12')
+    expectVal('be', '2')
+    expectVal('w6', '3')
+    expectVal('mu', '14')
+    expectVal('kl', '13')
+    expectVal('inn', '12')
+    expectVal('ch', '11')
+    expectVal('ff', '10')
+    expectVal('ge', '13')
+    expectVal('ko', '15')
+    expectVal('kk', '14')
+    expectVal('mr', '5')
+    expectVal('ws', '6')
+    expect(
+      row.querySelector('#hero-ex-hero-player-fields-hz-kopf-rs')?.value
+    ).toBe('4')
 
     teardown()
   })

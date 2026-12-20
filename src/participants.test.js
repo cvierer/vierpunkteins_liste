@@ -62,4 +62,28 @@ describe('mergeSceneItemSnapshots', () => {
       initiative: '8',
     })
   })
+
+  it('nimmt den Snapshot mit höherem heroExRev, auch wenn der Refetch älter ist', () => {
+    const incoming = [
+      {
+        id: 'hero-a',
+        metadata: {
+          [TRACKER_ITEM_META_KEY]: { heroExPa: '7', heroExRev: 4 },
+        },
+      },
+    ]
+    const refetched = [
+      {
+        id: 'hero-a',
+        metadata: {
+          [TRACKER_ITEM_META_KEY]: { heroExPa: '10', heroExRev: 3 },
+        },
+      },
+    ]
+    const merged = mergeSceneItemSnapshots(incoming, refetched)
+    expect(merged[0].metadata[TRACKER_ITEM_META_KEY]).toEqual({
+      heroExPa: '7',
+      heroExRev: 4,
+    })
+  })
 })

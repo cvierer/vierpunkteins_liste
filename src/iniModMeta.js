@@ -177,6 +177,7 @@ import {
   HERO_EX_GE,
   HERO_EX_KK,
   HERO_EX_BE,
+  HERO_EX_REV,
   HERO_EX_AMOD,
   HERO_EX_BMOD,
   HERO_EX_CMOD,
@@ -564,6 +565,7 @@ export async function bulkApplyIniFromIbBeW6ForTrackedParticipants(items) {
  * @param {ReturnType<typeof readHeroExpandSnapshot>} next
  */
 export async function applyHeroExpandFields(itemId, next) {
+  let writtenRev = 0
   await patchHeroExpandMeta(itemId, (m) => {
       const setStr = (key, v) => {
         const t = v.trim()
@@ -696,7 +698,11 @@ export async function applyHeroExpandFields(itemId, next) {
         navIni: readNavIniForModPatch(),
       })
       updateLastSafeLeIfSafe(m)
+      const prevRev = Number(m[HERO_EX_REV])
+      writtenRev = (Number.isFinite(prevRev) ? prevRev : 0) + 1
+      m[HERO_EX_REV] = writtenRev
   })
+  return writtenRev
 }
 
 /**
@@ -800,6 +806,17 @@ export function mountHeroExpandBlock(
   const mountedVierbeiner = isVierbeinerTemplateMeta(meta)
   const mountedWappenSig = wappenStructureSignature(snap.wappenDefs)
   let inFlightDirectPersistCount = 0
+  const readHeroExRev = (m) => {
+    const n = Number(m?.[HERO_EX_REV])
+    return Number.isFinite(n) ? n : 0
+  }
+  let lastPersistedRev = readHeroExRev(meta)
+  const rememberPersistedRev = (rev) => {
+    if (Number.isFinite(rev) && rev > lastPersistedRev) lastPersistedRev = rev
+    if (meta && typeof meta === 'object' && Number.isFinite(rev) && rev > 0) {
+      meta = { ...meta, [HERO_EX_REV]: rev }
+    }
+  }
 
   const parseWholeIntFieldString = (raw) => {
     const t = String(raw ?? '').trim()
@@ -5528,7 +5545,7 @@ export function mountHeroExpandBlock(
         round,
         navIni
       )
-      await applyHeroExpandFields(itemId, snap)
+      rememberPersistedRev(await applyHeroExpandFields(itemId, snap))
       if (!persistController.isCurrent(gen)) return
       await refreshModStripFromScene()
     },
@@ -5577,7 +5594,7 @@ export function mountHeroExpandBlock(
         roundFlush,
         navIniFlush
       )
-      await applyHeroExpandFields(itemId, snapFlush)
+      rememberPersistedRev(await applyHeroExpandFields(itemId, snapFlush))
       await refreshModStripFromScene()
       if (container instanceof HTMLElement) {
         delete container[HERO_EXPAND_HAS_PENDING_INPUT]
@@ -5610,6 +5627,10 @@ export function mountHeroExpandBlock(
       return true
     }
     if (!freshMeta || typeof freshMeta !== 'object') return true
+    const freshRev = readHeroExRev(freshMeta)
+    const localRev = Math.max(readHeroExRev(meta), lastPersistedRev)
+    /* Stale Refetch/Echo darf lokal schon geschriebene Werte nicht zurücksetzen. */
+    if (freshRev < localRev) return true
     const freshSnap = readHeroExpandSnapshot(freshMeta)
     if ((freshSnap.extraField ?? 'none') !== extraField) return false
     if ((freshSnap.showFk !== false) !== showFkField) return false
@@ -5622,6 +5643,7 @@ export function mountHeroExpandBlock(
     meta = freshMeta
     latestModsMeta = freshMeta
     ownerIniNum = readOwnerIniReferenceForMods(freshMeta)
+    if (freshRev > lastPersistedRev) lastPersistedRev = freshRev
 
     const activeEl = document.activeElement
     /* Fokus allein darf Remote-Werte nicht blockieren: sonst bleibt z. B. W6
@@ -5720,7 +5742,7 @@ export function mountHeroExpandBlock(
     spTzCheckpoint = { sp: next.sp ?? '', tz: String(next.tz ?? '') }
     syncSpTzHistoryButtons()
     const snapBasis = persistBasisFromGathered(next)
-    await applyHeroExpandFields(itemId, snapBasis)
+    rememberPersistedRev(await applyHeroExpandFields(itemId, snapBasis))
     applyHeroSnapshotToInputs(snapBasis)
     await refreshModStripFromScene({ settle: true })
     if (liveRefreshTimer != null) {
@@ -5789,7 +5811,12 @@ export function mountHeroExpandBlock(
         inFlightDirectPersistCount += 1
         void (async () => {
           try {
-            await applyHeroExpandFields(itemId, persistBasisFromGathered(afterSnap))
+            rememberPersistedRev(
+              await applyHeroExpandFields(
+                itemId,
+                persistBasisFromGathered(afterSnap)
+              )
+            )
             await refreshModStripFromScene()
             if (liveRefreshTimer != null) {
               clearTimeout(liveRefreshTimer)
@@ -5825,7 +5852,9 @@ export function mountHeroExpandBlock(
   const applySpTzPairToScene = async (pair) => {
     spInp.value = pair.sp
     tzInp.value = pair.tz
-    await applyHeroExpandFields(itemId, persistBasisFromGathered(gather()))
+    rememberPersistedRev(
+      await applyHeroExpandFields(itemId, persistBasisFromGathered(gather()))
+    )
     await refreshModStripFromScene()
     if (liveRefreshTimer != null) {
       clearTimeout(liveRefreshTimer)
@@ -5842,7 +5871,7 @@ export function mountHeroExpandBlock(
         const before = undoCombatCalc(itemId)
         if (before != null) {
           const snapBasis = persistBasisFromGathered(/** @type {any} */ (before))
-          await applyHeroExpandFields(itemId, snapBasis)
+          rememberPersistedRev(await applyHeroExpandFields(itemId, snapBasis))
           applyHeroSnapshotToInputs(snapBasis)
           spTzCheckpoint = {
             sp: String(before.sp ?? ''),
@@ -5876,7 +5905,7 @@ export function mountHeroExpandBlock(
         const after = redoCombatCalc(itemId)
         if (after != null) {
           const snapBasis = persistBasisFromGathered(/** @type {any} */ (after))
-          await applyHeroExpandFields(itemId, snapBasis)
+          rememberPersistedRev(await applyHeroExpandFields(itemId, snapBasis))
           applyHeroSnapshotToInputs(snapBasis)
           spTzCheckpoint = {
             sp: String(after.sp ?? ''),

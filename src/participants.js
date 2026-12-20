@@ -41,6 +41,13 @@ function hasTrackerMeta(item) {
   return item?.metadata?.[META_KEY] != null
 }
 
+/** @param {unknown} item */
+function heroExRevOf(item) {
+  const meta = item?.metadata?.[META_KEY]
+  const n = Number(meta?.heroExRev)
+  return Number.isFinite(n) ? n : 0
+}
+
 /**
  * Szene-Snapshots pro Token-ID zusammenführen: Tracker-Meta aus dem reicheren
  * Snapshot behalten (OBR-Refetch liefert während Patches oft kurz metadatenlos).
@@ -73,7 +80,11 @@ export function mergeSceneItemSnapshots(incoming, refetched) {
     const aHas = hasTrackerMeta(a)
     const bHas = hasTrackerMeta(b)
     if (aHas && !bHas) merged.push(a)
-    else merged.push(b)
+    else if (!aHas && bHas) merged.push(b)
+    else if (aHas && bHas) {
+      /* Höherer heroExRev gewinnt: onChange kann neuer sein als ein kurz stale Refetch. */
+      merged.push(heroExRevOf(a) > heroExRevOf(b) ? a : b)
+    } else merged.push(b)
   }
   for (const item of refetched) append(item.id)
   for (const item of incoming) append(item.id)
