@@ -12,6 +12,8 @@ vi.mock('./editAccess.js', () => ({
 }))
 
 const {
+  BAR_H,
+  BAR_INSET,
   parseVitalNumber,
   readHeroVitalBars,
   shouldShowVitalBarsForItem,
@@ -79,22 +81,41 @@ describe('shouldShowVitalBarsForItem', () => {
     )
   })
 
-  it('hält die Füllung im Balken und bildet den Prozentwert ab', () => {
+  it('setzt RECTANGLE-Top-Left so, dass der Balken mittig über dem Token sitzt', () => {
     const layout = {
       center: { x: 100, y: 200 },
       barW: VITAL_BAR_W,
       tokenTop: 160,
     }
-    const half = vitalBarGeometry(layout, 0, 0.5)
-    expect(half.bgX).toBe(100)
-    expect(half.bgW).toBe(VITAL_BAR_W)
-    expect(half.fillW).toBeCloseTo((VITAL_BAR_W - 2) * 0.5, 5)
-    expect(half.fillX).toBeGreaterThan(100 - VITAL_BAR_W / 2)
-    expect(half.fillX + half.fillW / 2).toBeLessThanOrEqual(
-      100 - VITAL_BAR_W / 2 + 1 + half.fillW + 0.001
-    )
-    const full = vitalBarGeometry(layout, 0, 1)
-    expect(full.fillW).toBe(VITAL_BAR_W - 2)
-    expect(full.fillX).toBe(100)
+    const geo = vitalBarGeometry(layout, 0, 0.5)
+    expect(geo.bgX).toBe(100 - VITAL_BAR_W / 2)
+    expect(geo.bgX + geo.bgW / 2).toBe(100)
+    expect(geo.bgW).toBe(VITAL_BAR_W)
+    expect(geo.y + BAR_H).toBeLessThan(layout.tokenTop)
+  })
+
+  it('hält die Füllung im Balken, links bündig und prozentual einheitlich', () => {
+    const layout = {
+      center: { x: 100, y: 200 },
+      barW: VITAL_BAR_W,
+      tokenTop: 160,
+    }
+    const innerW = VITAL_BAR_W - BAR_INSET * 2
+    for (const ratio of [0.2, 0.5, 1]) {
+      const geo = vitalBarGeometry(layout, 0, ratio)
+      expect(geo.fillX).toBe(geo.bgX + BAR_INSET)
+      expect(geo.fillW).toBeCloseTo(innerW * ratio, 5)
+      expect(geo.fillX).toBeGreaterThanOrEqual(geo.bgX + BAR_INSET)
+      expect(geo.fillX + geo.fillW).toBeLessThanOrEqual(
+        geo.bgX + geo.bgW - BAR_INSET + 0.001
+      )
+      expect(geo.fillY).toBeGreaterThanOrEqual(geo.y)
+      expect(geo.fillY + geo.fillH).toBeLessThanOrEqual(geo.y + BAR_H)
+    }
+    const stacked = vitalBarGeometry(layout, 1, 0.33)
+    const base = vitalBarGeometry(layout, 0, 0.33)
+    expect(stacked.bgX).toBe(base.bgX)
+    expect(stacked.fillX).toBe(base.fillX)
+    expect(stacked.y).toBeLessThan(base.y)
   })
 })

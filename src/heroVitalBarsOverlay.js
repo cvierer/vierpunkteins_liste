@@ -23,10 +23,10 @@ import {
 
 export const VITAL_BAR_ID_PREFIX = 'vierpunkteins/hero-vital/'
 export const VITAL_BAR_W = 56
-const BAR_H = 6
+export const BAR_H = 6
 const BAR_GAP = 2
 const BAR_ABOVE = 5
-const BAR_INSET = 1
+export const BAR_INSET = 1
 const ATTACHMENT_BEHAVIOR = Object.freeze([
   'ROTATION',
   'SCALE',
@@ -146,7 +146,8 @@ export function vitalBarLayout(item, sceneDpi) {
 
 /**
  * Geometrie eines zentrierten Balkens inkl. Innenfüllung.
- * Shape-Position ist in Owlbear der Mittelpunkt.
+ * Owlbear-RECTANGLE: `position` ist die obere linke Ecke (wie Distanz-Ringe).
+ * CIRCLE/HEXAGON nutzen dagegen den Mittelpunkt.
  *
  * @param {{ center: { x: number, y: number }, barW: number, tokenTop: number }} layout
  * @param {number} stackIndexFromToken
@@ -156,19 +157,21 @@ export function vitalBarGeometry(layout, stackIndexFromToken, ratio) {
   const y =
     layout.tokenTop -
     BAR_ABOVE -
-    BAR_H / 2 -
+    BAR_H -
     stackIndexFromToken * (BAR_H + BAR_GAP)
   const clamped = Math.max(0, Math.min(1, Number(ratio) || 0))
   const innerW = Math.max(0, layout.barW - BAR_INSET * 2)
   const fillW = innerW * clamped
-  const fillCenterX =
-    layout.center.x - layout.barW / 2 + BAR_INSET + fillW / 2
+  const bgX = layout.center.x - layout.barW / 2
+  const fillH = Math.max(2, BAR_H - BAR_INSET * 2)
   return {
     y,
-    bgX: layout.center.x,
+    bgX,
     bgW: layout.barW,
-    fillX: fillCenterX,
+    fillX: bgX + BAR_INSET,
+    fillY: y + (BAR_H - fillH) / 2,
     fillW,
+    fillH,
     showFill: fillW > 0.05,
   }
 }
@@ -210,8 +213,8 @@ function buildVitalBarPair(token, bar, stackIndexFromToken, layout) {
 
   const fill = common(fillId, `${bar.kind.toUpperCase()}-Füllung`)
     .width(geo.fillW)
-    .height(Math.max(2, BAR_H - BAR_INSET * 2))
-    .position({ x: geo.fillX, y: geo.y })
+    .height(geo.fillH)
+    .position({ x: geo.fillX, y: geo.fillY })
     .fillColor(vitalBarFillColor(bar.kind, bar.ratio))
     .fillOpacity(0.92)
     .strokeOpacity(0)
@@ -225,8 +228,11 @@ function buildVitalBarPair(token, bar, stackIndexFromToken, layout) {
  * @param {number} sceneDpi
  */
 async function resolveVitalBarLayout(item, sceneDpi) {
-  const fallback = vitalBarLayout(item, sceneDpi)
-  if (!OBR.isAvailable) return fallback
+  const fromImage = vitalBarLayout(item, sceneDpi)
+  const imgW = Number(item?.image?.width)
+  const imgH = Number(item?.image?.height)
+  if (imgW > 0 && imgH > 0) return fromImage
+  if (!OBR.isAvailable) return fromImage
   try {
     const bounds = await OBR.scene.items.getItemBounds([item.id])
     if (bounds?.center && bounds?.min) {
@@ -239,7 +245,7 @@ async function resolveVitalBarLayout(item, sceneDpi) {
   } catch {
     /* fallback */
   }
-  return fallback
+  return fromImage
 }
 
 /**
