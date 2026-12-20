@@ -2098,6 +2098,19 @@ html.v4-nav-collapsed .app-header {
   z-index: 1;
 }
 
+/* KE/AE: Blau, unten dunkel → oben hell, damit die schwarze Schrift lesbar bleibt. */
+.init-hero-ex__energy-rail-root--ae .init-hero-ex__le-threshold__fill,
+.init-hero-ex__energy-rail-root--ke .init-hero-ex__le-threshold__fill,
+.init-hero-ex__energy-rail-root--ae[data-le-band] .init-hero-ex__le-threshold__fill,
+.init-hero-ex__energy-rail-root--ke[data-le-band] .init-hero-ex__le-threshold__fill {
+  background: linear-gradient(
+    180deg,
+    rgba(144, 202, 249, 0.62) 0%,
+    rgba(66, 165, 245, 0.84) 42%,
+    rgba(21, 101, 192, 0.94) 100%
+  );
+}
+
 /* Mount/Remount + Live-Edit: keine Fill-Transition (KE/AE/AU/LE sonst 0%→Wert). */
 .init-hero-ex--no-gauge-anim .init-hero-ex__le-threshold__fill,
 .init-hero-ex--gauge-live .init-hero-ex__le-threshold__fill {

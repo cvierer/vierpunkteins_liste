@@ -1670,8 +1670,12 @@ export function mountHeroExpandBlock(
     )
   }
   aeEnergyRailRoot = aeEnergyRail.root
+  aeEnergyRailRoot.classList.add('init-hero-ex__energy-rail-root--ae')
   auEnergyRailRoot = auEnergyRail.root
   keEnergyRailRoot = keEnergyRail?.root ?? null
+  if (keEnergyRailRoot) {
+    keEnergyRailRoot.classList.add('init-hero-ex__energy-rail-root--ke')
+  }
 
   /** @type {{ host: HTMLElement, box: HTMLDivElement, fill: HTMLDivElement, line50: HTMLDivElement, line33: HTMLDivElement, line25: HTMLDivElement, line5: HTMLDivElement, lineUnf: HTMLDivElement, skull: SVGSVGElement, anchorCell: HTMLElement, abbrEl: HTMLElement, mainInp: HTMLInputElement, maxInp: HTMLInputElement }[]} */
   const energyGaugeSets = []

@@ -131,6 +131,7 @@ if (OBR.isAvailable) {
     })
     setupSettingsPanel(document.querySelector('#kampf-settings-gear-host'))
     ;(await import('./heroOrientationRingsOverlay.js')).setupHeroOrientationRings()
+    ;(await import('./heroVitalBarsOverlay.js')).setupHeroVitalBars()
   })
 } else {
   const hint = document.querySelector('#standalone-hint')
