@@ -301,6 +301,10 @@ import {
   syncListNavHighlightFromCombat,
 } from './initiativeListNav.js'
 import {
+  gmSelectionKey,
+  resolveGmSelectedListHeroId,
+} from './gmMapSelectionFocus.js'
+import {
   commitLhValue,
   LH_DONE_INI,
   removeLhDoneRow,
@@ -4242,6 +4246,67 @@ export function setupInitiativeList(element, { onListChange } = {}) {
   }
 
   const shouldHoldNavScroll = () => Date.now() < navScrollHoldUntil
+
+  /** GM hat auf der Karte einen Listen-Helden gewählt: nach Render dorthin scrollen. */
+  let lastGmSelectionKey = ''
+  let gmSelectionKeyReady = false
+  /** @type {string | null} */
+  let pendingGmSelectionFocusId = null
+
+  const scrollGmSelectionFocusRow = () => {
+    const id = pendingGmSelectionFocusId
+    if (!id) return false
+    const li = element.querySelector(
+      `li.init-row[data-item-id="${CSS.escape(id)}"]`
+    )
+    if (!(li instanceof HTMLElement)) return false
+    markNavScrollHold()
+    scrollActiveNavRowIntoListView(li, { scrollBehavior: 'smooth' })
+    scheduleActiveNavRowCenter(li, { scrollBehavior: 'smooth' })
+    return true
+  }
+
+  const applyGmSelectionFocus = (heroId) => {
+    pendingGmSelectionFocusId = heroId
+    expandedPlayerExtrasIds.add(heroId)
+    setPlayerExtrasPanelOpen(heroId, true)
+    scrollGmSelectionFocusRow()
+  }
+
+  const handleGmMapSelectionFocus = async () => {
+    if (!isGmSync()) return
+    let selection
+    try {
+      selection = await OBR.player.getSelection()
+    } catch {
+      return
+    }
+    const key = gmSelectionKey(selection)
+    if (gmSelectionKeyReady && key === lastGmSelectionKey) return
+    lastGmSelectionKey = key
+    gmSelectionKeyReady = true
+    const items =
+      lastItems && lastItems.length > 0
+        ? lastItems
+        : await OBR.scene.items.getItems()
+    const heroId = resolveGmSelectedListHeroId(selection, items)
+    if (!heroId) {
+      pendingGmSelectionFocusId = null
+      return
+    }
+    applyGmSelectionFocus(heroId)
+  }
+
+  void OBR.player.getSelection().then(
+    (selection) => {
+      if (gmSelectionKeyReady) return
+      lastGmSelectionKey = gmSelectionKey(selection)
+      gmSelectionKeyReady = true
+    },
+    () => {
+      gmSelectionKeyReady = true
+    }
+  )
 
   let distanceProbeItemId = null
   /** Ursprung Bewegungslinie: letzte Absetz-Position des Helden (Dist aktiv). */
@@ -8956,7 +9021,13 @@ export function setupInitiativeList(element, { onListChange } = {}) {
       markNavScrollHold()
     }
 
-    if (shouldRestoreScroll && !navTurnChanged && !shouldHoldNavScroll()) {
+    const gmFocusPending = Boolean(pendingGmSelectionFocusId)
+    if (
+      shouldRestoreScroll &&
+      !navTurnChanged &&
+      !shouldHoldNavScroll() &&
+      !gmFocusPending
+    ) {
       listScrollEl.scrollTop = savedListScrollTop
     }
     syncListScrollHeight()
@@ -8967,7 +9038,10 @@ export function setupInitiativeList(element, { onListChange } = {}) {
       runSwapLayout()
       requestAnimationFrame(() => {
         syncListScrollHeight()
-        const didScroll = scrollActiveRowIfTurnChanged()
+        const didGmFocusScroll = gmFocusPending
+          ? scrollGmSelectionFocusRow()
+          : false
+        const didScroll = didGmFocusScroll || scrollActiveRowIfTurnChanged()
         if (
           !didScroll &&
           shouldRestoreScroll &&
@@ -8976,6 +9050,7 @@ export function setupInitiativeList(element, { onListChange } = {}) {
         ) {
           listScrollEl.scrollTop = savedListScrollTop
         }
+        if (didGmFocusScroll) pendingGmSelectionFocusId = null
         runSwapLayout()
       })
     })
@@ -9406,6 +9481,7 @@ export function setupInitiativeList(element, { onListChange } = {}) {
   })
   const offPlayer = OBR.player.onChange(() => {
     if (!isGmSync()) closeHeroSettings()
+    void handleGmMapSelectionFocus()
     void OBR.scene.items.getItems().then(safeRenderList)
   })
 
