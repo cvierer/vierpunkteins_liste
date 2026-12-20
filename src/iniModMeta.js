@@ -5624,8 +5624,12 @@ export function mountHeroExpandBlock(
     ownerIniNum = readOwnerIniReferenceForMods(freshMeta)
 
     const activeEl = document.activeElement
+    /* Fokus allein darf Remote-Werte nicht blockieren: sonst bleibt z. B. W6
+       beim SL auf dem alten Stand, obwohl der Spieler schon gespeichert hat. */
     const skipEl =
-      activeEl instanceof HTMLInputElement && root.contains(activeEl)
+      container[HERO_EXPAND_HAS_PENDING_INPUT] &&
+      activeEl instanceof HTMLInputElement &&
+      root.contains(activeEl)
         ? activeEl
         : null
     applyHeroSnapshotToInputs(freshSnap, { skipEl })

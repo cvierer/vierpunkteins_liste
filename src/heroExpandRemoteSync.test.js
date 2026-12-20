@@ -262,4 +262,82 @@ describe('GM sieht Wunden-Klicks eines Spielers im Heldenblock', () => {
 
     teardown()
   })
+
+  it('zeigt W6-Änderung des Spielers auch wenn der GM ein Feld im Heldenblock fokussiert hat', async () => {
+    const { TRACKER_ITEM_META_KEY } = await import('./participants.js')
+    const { setupInitiativeList } = await import('./initiativeList.js')
+
+    const makeHero = (metaExtra = {}) => ({
+      id: 'hero-player-w6',
+      name: 'Spielerheld',
+      visible: true,
+      createdUserId: 'player-a',
+      metadata: {
+        [TRACKER_ITEM_META_KEY]: {
+          initiative: '14',
+          phases: { links: [] },
+          heroExLe: '30',
+          heroExLeMax: '30',
+          heroExW6: '6',
+          heroExAt: '12',
+          ...metaExtra,
+        },
+      },
+    })
+
+    obr.items.length = 0
+    obr.items.push(makeHero())
+    obr.default.scene.items.updateItems.mockImplementation(async (_ids, fn) => {
+      const drafts = obr.items.map((it) => structuredClone(it))
+      fn(drafts)
+      obr.items.length = 0
+      obr.items.push(...drafts)
+    })
+
+    const ul = buildListScaffold()
+    const teardown = setupInitiativeList(ul)
+    await flushPromises()
+
+    const expandBtn = ul.querySelector(
+      'li[data-item-id="hero-player-w6"] .init-row-expand-toggle'
+    )
+    expandBtn.click()
+    await flushPromises()
+
+    let row = ul.querySelector('li[data-item-id="hero-player-w6"]')
+    const gmAt = row.querySelector('#hero-ex-hero-player-w6-at')
+    expect(gmAt).toBeInstanceOf(HTMLInputElement)
+    gmAt.focus()
+    expect(row.querySelector('#hero-ex-hero-player-w6-w6')?.value).toBe('6')
+
+    obr.items.length = 0
+    obr.items.push(makeHero({ heroExW6: '3' }))
+    for (const fn of itemsChangeListeners) fn(obr.items)
+    await flushPromises()
+    await flushPromises()
+
+    row = ul.querySelector('li[data-item-id="hero-player-w6"]')
+    expect(row.querySelector('#hero-ex-hero-player-w6-w6')?.value).toBe('3')
+    expect(
+      obr.items[0]?.metadata?.[TRACKER_ITEM_META_KEY]?.heroExW6
+    ).toBe('3')
+
+    const gmW6 = row.querySelector('#hero-ex-hero-player-w6-w6')
+    expect(gmW6).toBeInstanceOf(HTMLInputElement)
+    gmW6.focus()
+
+    obr.items.length = 0
+    obr.items.push(makeHero({ heroExW6: '5' }))
+    for (const fn of itemsChangeListeners) fn(obr.items)
+    await flushPromises()
+    await flushPromises()
+
+    row = ul.querySelector('li[data-item-id="hero-player-w6"]')
+    expect(row.querySelector('#hero-ex-hero-player-w6-w6')?.value).toBe('5')
+    expect(
+      obr.items[0]?.metadata?.[TRACKER_ITEM_META_KEY]?.heroExW6
+    ).toBe('5')
+
+    teardown()
+  })
 })

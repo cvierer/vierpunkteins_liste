@@ -160,6 +160,101 @@ describe('mountHeroExpandBlock – interaktives Verhalten', () => {
     )
   })
 
+  it('schreibt W6 nach Feldwechsel in die Szene-Meta (nicht nur AT)', async () => {
+    const itemId = 'persist-w6-blur'
+    const meta = makeMeta({ heroExW6: '6', heroExAt: '12', heroExIb: '10', heroExBe: '0' })
+    obr.items.length = 0
+    obr.items.push({
+      id: itemId,
+      metadata: { 'vierpunkteins_kampf.tracker/metadata': { ...meta } },
+    })
+    obr.default.scene.items.updateItems.mockImplementation(async (_ids, fn) => {
+      const drafts = obr.items.map((it) => structuredClone(it))
+      fn(drafts)
+      obr.items.length = 0
+      obr.items.push(...drafts)
+    })
+
+    const container = mountEdit(itemId, meta)
+    const w6Inp = container.querySelector(`#hero-ex-${itemId}-w6`)
+    const atInp = container.querySelector(`#hero-ex-${itemId}-at`)
+    expect(w6Inp).toBeInstanceOf(HTMLInputElement)
+    expect(atInp).toBeInstanceOf(HTMLInputElement)
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+
+    w6Inp.focus()
+    w6Inp.value = '3'
+    w6Inp.dispatchEvent(new Event('input', { bubbles: true }))
+    w6Inp.dispatchEvent(new FocusEvent('blur', { bubbles: true, relatedTarget: atInp }))
+    atInp.focus()
+
+    await vi.advanceTimersByTimeAsync(60)
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+
+    const written = obr.items[0]?.metadata?.['vierpunkteins_kampf.tracker/metadata']
+    expect(written?.heroExW6).toBe('3')
+  })
+
+  it('persistiert alle zentralen Heldenfelder nach Feldwechsel in die Szene-Meta', async () => {
+    const itemId = 'persist-all-fields'
+    const meta = makeMeta({
+      heroExAt: '12',
+      heroExPa: '10',
+      heroExIb: '11',
+      heroExBe: '1',
+      heroExW6: '6',
+      heroExMu: '13',
+      heroExLe: '30',
+      heroExGs: '8',
+    })
+    obr.items.length = 0
+    obr.items.push({
+      id: itemId,
+      metadata: { 'vierpunkteins_kampf.tracker/metadata': { ...meta } },
+    })
+    obr.default.scene.items.updateItems.mockImplementation(async (_ids, fn) => {
+      const drafts = obr.items.map((it) => structuredClone(it))
+      fn(drafts)
+      obr.items.length = 0
+      obr.items.push(...drafts)
+    })
+
+    const container = mountEdit(itemId, meta)
+    const cases = [
+      ['at', 'heroExAt', '9'],
+      ['pa', 'heroExPa', '8'],
+      ['ib', 'heroExIb', '12'],
+      ['be', 'heroExBe', '2'],
+      ['w6', 'heroExW6', '3'],
+      ['mu', 'heroExMu', '14'],
+      ['le', 'heroExLe', '28'],
+      ['gs', 'heroExGs', '7'],
+    ]
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+
+    for (const [suf, key, next] of cases) {
+      const inp = container.querySelector(`#hero-ex-${itemId}-${suf}`)
+      const other = container.querySelector(`#hero-ex-${itemId}-ws`)
+      expect(inp).toBeInstanceOf(HTMLInputElement)
+      inp.focus()
+      inp.value = next
+      inp.dispatchEvent(new Event('input', { bubbles: true }))
+      inp.dispatchEvent(
+        new FocusEvent('blur', { bubbles: true, relatedTarget: other })
+      )
+      other.focus()
+      await vi.advanceTimersByTimeAsync(60)
+      for (let i = 0; i < 20; i++) await Promise.resolve()
+      const written =
+        obr.items[0]?.metadata?.['vierpunkteins_kampf.tracker/metadata']
+      expect(written?.[key], `${suf} -> ${key}`).toBe(next)
+    }
+  })
+
   it('lässt ungespeicherte IB-Eingaben bei Remote-Sync stehen, solange Persist pending ist', async () => {
     const itemId = 'persist-ib-remote'
     const container = mountEdit(itemId, makeMeta({ heroExIb: '' }))
