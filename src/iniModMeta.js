@@ -116,7 +116,9 @@ import {
   SVG_MOD_CHIP_UNFAEHIG_MARK,
   TP_TZ_BRIDGE_SVG,
   createLeThresholdGaugeBox,
+  createVitalNudgeControls,
   mountSlot9Placeholder,
+  nextVitalNudgeValue,
   mountZoneMiniWappen,
   syncWappenRsFontSize,
 } from './heroExpandDom.js'
@@ -1746,6 +1748,31 @@ export function mountHeroExpandBlock(
     'init-hero-ex__s-rail-root init-hero-ex__le-threshold init-hero-ex__le-threshold--rail'
   sRailRoot.append(leThreshRailAbbr, leThreshRail.box)
   clusterSRailRoot = sRailRoot
+
+  const nudgeVitalField = (inp, delta, signed) => {
+    if (!canEdit || !(inp instanceof HTMLInputElement) || inp.disabled) return
+    inp.value = String(nextVitalNudgeValue(inp.value, delta, { signed }))
+    inp.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  const mountVitalNudge = (box, inp, label, signed) => {
+    if (!canEdit || !(box instanceof HTMLElement)) return
+    const ui = createVitalNudgeControls(label)
+    ui.minus.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      nudgeVitalField(inp, -1, signed)
+    })
+    ui.plus.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      nudgeVitalField(inp, 1, signed)
+    })
+    box.appendChild(ui.root)
+  }
+  mountVitalNudge(leThreshRail.box, leInp, 'LE', true)
+  mountVitalNudge(aeEnergyRail.box, ae.inp, 'AE', false)
+  if (keEnergyRail) mountVitalNudge(keEnergyRail.box, extra.inp, 'KE', false)
+  if (showAuField) mountVitalNudge(auEnergyRail.box, au.inp, 'AU', false)
 
   /** @type {{ host: HTMLElement, box: HTMLDivElement, fill: HTMLDivElement, line50: HTMLDivElement, line33: HTMLDivElement, line25: HTMLDivElement, line5: HTMLDivElement, lineUnf: HTMLDivElement, skull: SVGSVGElement }[]} */
   const leThreshGaugeSets = [{ host: sRailRoot, ...leThreshRail }]

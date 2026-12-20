@@ -249,6 +249,44 @@ export function createLeThresholdGaugeBox(boxExtraClass = '') {
   return { box, fill, line50, line33, line25, line5, lineUnf, skull }
 }
 
+/**
+ * Nächster Balkenwert nach ±1. Leere Eingabe zählt als 0.
+ * @param {unknown} raw
+ * @param {number} delta
+ * @param {{ signed?: boolean }} [opts]
+ */
+export function nextVitalNudgeValue(raw, delta, opts = {}) {
+  const t = String(raw ?? '')
+    .trim()
+    .replace(',', '.')
+  const n = t === '' ? 0 : Number(t)
+  const base = Number.isFinite(n) ? Math.trunc(n) : 0
+  const next = base + (Number(delta) || 0)
+  return opts.signed ? next : Math.max(0, next)
+}
+
+/**
+ * Minus links, Plus rechts, unten in der Balkenfläche.
+ * @param {string} label
+ */
+export function createVitalNudgeControls(label) {
+  const root = document.createElement('div')
+  root.className = 'init-hero-ex__vital-nudge'
+  const mkBtn = (kind, text, aria) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = `init-hero-ex__vital-nudge__btn init-hero-ex__vital-nudge__btn--${kind}`
+    btn.textContent = text
+    btn.title = aria
+    btn.setAttribute('aria-label', aria)
+    return btn
+  }
+  const minus = mkBtn('minus', '−', `${label} um 1 verringern`)
+  const plus = mkBtn('plus', '+', `${label} um 1 erhöhen`)
+  root.append(minus, plus)
+  return { root, minus, plus }
+}
+
 /** Sichtbarer Platzhalter für inaktiven Slot 9 (Kürzel SW, nicht editierbar). */
 export function mountSlot9Placeholder(itemId, canEdit, def) {
   const abbrText = String(def?.abbr || 'SW').trim() || 'SW'

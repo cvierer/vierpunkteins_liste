@@ -2112,6 +2112,52 @@ html.v4-nav-collapsed .app-header {
   pointer-events: none;
 }
 
+/* ±1 unten in LE/AE/KE/AU: zwei Quadrate à halbe Kästchenbreite. */
+.init-hero-ex__vital-nudge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  pointer-events: auto;
+}
+
+.init-hero-ex__vital-nudge__btn {
+  box-sizing: border-box;
+  width: calc(0.5 * var(--init-hero-cell));
+  height: calc(0.5 * var(--init-hero-cell));
+  min-width: calc(0.5 * var(--init-hero-cell));
+  min-height: calc(0.5 * var(--init-hero-cell));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid rgba(62, 39, 35, 0.28);
+  background: color-mix(in srgb, var(--init-action-cell-fill) 82%, transparent);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: calc(0.62rem * var(--init-ui-scale));
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.init-hero-ex__vital-nudge__btn--minus {
+  border-right: 1px solid rgba(62, 39, 35, 0.22);
+}
+
+.init-hero-ex__vital-nudge__btn:hover {
+  background: color-mix(in srgb, var(--init-action-cell-fill-focus) 88%, transparent);
+}
+
+.init-hero-ex__vital-nudge__btn:focus-visible {
+  outline: 2px solid rgba(var(--rgb-gold), 0.55);
+  outline-offset: -2px;
+  z-index: 1;
+}
+
 .init-hero-ex__le-threshold__fill {
   position: absolute;
   left: 0;
