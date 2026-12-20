@@ -6184,9 +6184,13 @@ export function mountHeroExpandBlock(
   document.addEventListener('visibilitychange', onVisPersist)
   window.addEventListener('pagehide', flushHeroExpandOnHide)
   const clearMalusStatePoll = () => {
-    document.removeEventListener('visibilitychange', onVisEdit)
-    document.removeEventListener('visibilitychange', onVisPersist)
-    window.removeEventListener('pagehide', flushHeroExpandOnHide)
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisEdit)
+      document.removeEventListener('visibilitychange', onVisPersist)
+    }
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('pagehide', flushHeroExpandOnHide)
+    }
     if (contAny.__v4MalusPollTimer != null) {
       clearInterval(contAny.__v4MalusPollTimer)
       contAny.__v4MalusPollTimer = null

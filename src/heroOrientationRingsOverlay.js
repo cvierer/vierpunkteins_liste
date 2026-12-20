@@ -22,9 +22,10 @@ export const RING_HALO_LIGHT_STROKE = 8
 export const RING_HALO_DARK_STROKE = 10
 export const RING_HALO_LIGHT = '#ffffff'
 export const RING_HALO_DARK = '#111111'
-/** Extra-Kantenlaenge der Dreieck-Kontur (px, auf Breite und Hoehe). */
-export const MARKER_HALO_LIGHT_PAD = 6
-export const MARKER_HALO_DARK_PAD = 10
+/** Dreieck-Kontur: gleiche Stroke-Staerken wie der Orientierungsring. */
+export const MARKER_HALO_LIGHT_STROKE = RING_HALO_LIGHT_STROKE
+export const MARKER_HALO_DARK_STROKE = RING_HALO_DARK_STROKE
+export const MARKER_STROKE_WIDTH = RING_STROKE_WIDTH
 /** Abstand Dreieck-Mitte zum aeusseren Ringrand (px). */
 export const MARKER_OUTSIDE_PADDING = 8
 /** DRAWING unter CHARACTER — Name (item.text) bleibt im Vordergrund. */
@@ -144,8 +145,8 @@ export function ringDiameter(item, sceneDpi) {
  * @param {number} [padding]
  */
 export function markerOutsideOffset(
-  strokeWidth = RING_HALO_DARK_STROKE,
-  markerHeight = MARKER_H + MARKER_HALO_DARK_PAD,
+  strokeWidth = MARKER_HALO_DARK_STROKE,
+  markerHeight = MARKER_H,
   padding = MARKER_OUTSIDE_PADDING
 ) {
   return strokeWidth / 2 + markerHeight / 2 + padding
@@ -315,11 +316,11 @@ function buildOrientationMarker(item, center, diameter, color) {
       pos,
       rotation,
       ids.markerHaloDark,
-      MARKER_W + MARKER_HALO_DARK_PAD,
-      MARKER_H + MARKER_HALO_DARK_PAD,
+      MARKER_W,
+      MARKER_H,
       RING_HALO_DARK,
       RING_HALO_DARK,
-      0,
+      MARKER_HALO_DARK_STROKE,
       MARKER_HALO_DARK_Z,
       'Blickrichtung-Kontur'
     ),
@@ -328,11 +329,11 @@ function buildOrientationMarker(item, center, diameter, color) {
       pos,
       rotation,
       ids.markerHaloLight,
-      MARKER_W + MARKER_HALO_LIGHT_PAD,
-      MARKER_H + MARKER_HALO_LIGHT_PAD,
+      MARKER_W,
+      MARKER_H,
       RING_HALO_LIGHT,
       RING_HALO_LIGHT,
-      0,
+      MARKER_HALO_LIGHT_STROKE,
       MARKER_HALO_LIGHT_Z,
       'Blickrichtung-Kontur hell'
     ),
@@ -344,8 +345,8 @@ function buildOrientationMarker(item, center, diameter, color) {
       MARKER_W,
       MARKER_H,
       color,
-      darkenHexColor(color),
-      2,
+      color,
+      MARKER_STROKE_WIDTH,
       MARKER_Z_INDEX,
       'Blickrichtung'
     ),

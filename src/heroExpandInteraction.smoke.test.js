@@ -59,6 +59,10 @@ beforeEach(() => {
 afterEach(() => {
   // Erst Real-Timer zurueck, dann rAF-Spy loesen (Reihenfolge vermeidet,
   // dass Fake-Timer den rAF-Spy ueberschreiben/entfernen).
+  for (const node of document.body.querySelectorAll('*')) {
+    const clear = node.__v4MalusPollClear
+    if (typeof clear === 'function') clear()
+  }
   vi.clearAllTimers()
   vi.useRealTimers()
   rafSpy?.mockRestore()

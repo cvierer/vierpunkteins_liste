@@ -7,7 +7,7 @@ import {
   markerOutsideOffset,
   markerScenePosition,
   MARKER_H,
-  MARKER_HALO_DARK_PAD,
+  MARKER_HALO_DARK_STROKE,
   MARKER_OUTSIDE_PADDING,
   MARKER_W,
   orientationOverlayItemIds,
@@ -120,10 +120,9 @@ describe('markerOutsideOffset', () => {
 
   it('addiert Stroke, halbe Dreieck-Hoehe und Luft', () => {
     expect(markerOutsideOffset()).toBe(
-      RING_HALO_DARK_STROKE / 2 +
-        (MARKER_H + MARKER_HALO_DARK_PAD) / 2 +
-        MARKER_OUTSIDE_PADDING
+      MARKER_HALO_DARK_STROKE / 2 + MARKER_H / 2 + MARKER_OUTSIDE_PADDING
     )
+    expect(MARKER_HALO_DARK_STROKE).toBe(RING_HALO_DARK_STROKE)
   })
 })
 
