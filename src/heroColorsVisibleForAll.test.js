@@ -273,12 +273,12 @@ describe('Spielerfarben fuer alle wie beim GM', () => {
     expect(colorMarker?.style.fillColor).toBe(foreignColor)
     expect(
       localAddedItems.some(
-        (it) => it.style.strokeColor === '#111111' || it.style.fillColor === '#111111'
+        (it) => it.style.strokeColor === '#4a4a4a' || it.style.fillColor === '#4a4a4a'
       )
     ).toBe(true)
     expect(
       localAddedItems.some(
-        (it) => it.style.strokeColor === '#ffffff' || it.style.fillColor === '#ffffff'
+        (it) => it.style.strokeColor === '#b8b8b8' || it.style.fillColor === '#b8b8b8'
       )
     ).toBe(true)
   })

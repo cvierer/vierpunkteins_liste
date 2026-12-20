@@ -14,27 +14,27 @@ import {
 const ORIENTATION_ID_PREFIX = 'vierpunkteins/hero-orientation/'
 export const ORIENTATION_RING_COLOR_FALLBACK = '#9e9e9e'
 
-export const MARKER_W = 54
-export const MARKER_H = 68
+export const MARKER_W = 42
+export const MARKER_H = 52
 const RING_DIAMETER_PAD = 1.04
 export const RING_STROKE_WIDTH = 6
 export const RING_HALO_LIGHT_STROKE = 8
 export const RING_HALO_DARK_STROKE = 10
-export const RING_HALO_LIGHT = '#ffffff'
-export const RING_HALO_DARK = '#111111'
+export const RING_HALO_LIGHT = '#b8b8b8'
+export const RING_HALO_DARK = '#4a4a4a'
 /** Dreieck-Kontur: gleiche Stroke-Staerken wie der Orientierungsring. */
 export const MARKER_HALO_LIGHT_STROKE = RING_HALO_LIGHT_STROKE
 export const MARKER_HALO_DARK_STROKE = RING_HALO_DARK_STROKE
 export const MARKER_STROKE_WIDTH = RING_STROKE_WIDTH
-/** Abstand Dreieck-Mitte zum aeusseren Ringrand (px). */
-export const MARKER_OUTSIDE_PADDING = 8
+/** Wie weit die Dreieck-Basis in den Ring ragt, damit beide eine Form bilden. */
+export const MARKER_RING_OVERLAP = 10
 /** DRAWING unter CHARACTER — Name (item.text) bleibt im Vordergrund. */
-const RING_HALO_DARK_Z = -1004
-const RING_HALO_LIGHT_Z = -1003
+const RING_HALO_DARK_Z = -1006
+const MARKER_HALO_DARK_Z = -1005
+const RING_HALO_LIGHT_Z = -1004
+const MARKER_HALO_LIGHT_Z = -1003
 const RING_Z_INDEX = -1002
-const MARKER_HALO_DARK_Z = -1001
-const MARKER_HALO_LIGHT_Z = -1000
-const MARKER_Z_INDEX = -999
+const MARKER_Z_INDEX = -1001
 
 /** @type {Set<string>} */
 const lastTokenIds = new Set()
@@ -139,17 +139,16 @@ export function ringDiameter(item, sceneDpi) {
 }
 
 /**
- * Zusaetzlicher Abstand Ringradius → Dreieck-Mitte (Stroke, Dreieck-Hoehe, Luft).
- * @param {number} [strokeWidth]
+ * Abstand Ringradius → Dreieck-Mitte. Die Basis ragt in den Ring,
+ * damit Ring und Dreieck eine gemeinsame Aussenkontur bilden.
  * @param {number} [markerHeight]
- * @param {number} [padding]
+ * @param {number} [overlap]
  */
 export function markerOutsideOffset(
-  strokeWidth = MARKER_HALO_DARK_STROKE,
   markerHeight = MARKER_H,
-  padding = MARKER_OUTSIDE_PADDING
+  overlap = MARKER_RING_OVERLAP
 ) {
-  return strokeWidth / 2 + markerHeight / 2 + padding
+  return markerHeight / 2 - overlap
 }
 
 /**
@@ -395,9 +394,15 @@ export async function syncHeroOrientationRings(items, options = {}) {
     const center = tokenCenterScene(item, sceneDpi)
     const diameter = ringDiameter(item, sceneDpi)
     const color = resolveRingStrokeColor(meta)
+    const ringItems = buildOrientationRing(item, center, diameter, color)
+    const markerItems = buildOrientationMarker(item, center, diameter, color)
     overlayItems.push(
-      ...buildOrientationRing(item, center, diameter, color),
-      ...buildOrientationMarker(item, center, diameter, color)
+      ringItems[0],
+      markerItems[0],
+      ringItems[1],
+      markerItems[1],
+      ringItems[2],
+      markerItems[2]
     )
     lastTokenIds.add(item.id)
     lastOrientationCenterByTokenId.set(item.id, { x: center.x, y: center.y })

@@ -8,7 +8,7 @@ import {
   markerScenePosition,
   MARKER_H,
   MARKER_HALO_DARK_STROKE,
-  MARKER_OUTSIDE_PADDING,
+  MARKER_RING_OVERLAP,
   MARKER_W,
   orientationOverlayItemIds,
   orientationRingIds,
@@ -113,15 +113,13 @@ describe('ringDiameter', () => {
 })
 
 describe('markerOutsideOffset', () => {
-  it('zeichnet das Blickrichtungs-Dreieck groesser', () => {
-    expect(MARKER_W).toBe(54)
-    expect(MARKER_H).toBe(68)
+  it('zeichnet das Blickrichtungs-Dreieck etwas kleiner', () => {
+    expect(MARKER_W).toBe(42)
+    expect(MARKER_H).toBe(52)
   })
 
-  it('addiert Stroke, halbe Dreieck-Hoehe und Luft', () => {
-    expect(markerOutsideOffset()).toBe(
-      MARKER_HALO_DARK_STROKE / 2 + MARKER_H / 2 + MARKER_OUTSIDE_PADDING
-    )
+  it('setzt die Dreieck-Basis in den Ring fuer eine gemeinsame Form', () => {
+    expect(markerOutsideOffset()).toBe(MARKER_H / 2 - MARKER_RING_OVERLAP)
     expect(MARKER_HALO_DARK_STROKE).toBe(RING_HALO_DARK_STROKE)
   })
 })
@@ -137,7 +135,7 @@ describe('markerScenePosition', () => {
     })
   })
 
-  it('0° mit Offset: ausserhalb des Rings', () => {
+  it('0° mit Offset: Dreieck sitzt am Ring', () => {
     const extra = markerOutsideOffset()
     expect(markerScenePosition(center, radius, 0, extra)).toEqual({
       x: 100,
@@ -145,7 +143,7 @@ describe('markerScenePosition', () => {
     })
   })
 
-  it('90° mit Offset: rechts ausserhalb', () => {
+  it('90° mit Offset: rechts am Ring', () => {
     const extra = markerOutsideOffset()
     expect(markerScenePosition(center, radius, 90, extra)).toEqual({
       x: 100 + radius + extra,
