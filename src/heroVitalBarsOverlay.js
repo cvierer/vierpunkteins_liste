@@ -7,7 +7,6 @@ import { canEditSceneItem, isGmSync } from './editAccess.js'
 import {
   HERO_EX_AE,
   HERO_EX_AE_MAX,
-  HERO_EX_EXTRA_FIELD,
   HERO_EX_KE,
   HERO_EX_KE_MAX,
   HERO_EX_LE,
@@ -23,9 +22,11 @@ import {
 } from './participants.js'
 
 export const VITAL_BAR_ID_PREFIX = 'vierpunkteins/hero-vital/'
+export const VITAL_BAR_W = 56
 const BAR_H = 6
 const BAR_GAP = 2
 const BAR_ABOVE = 5
+const BAR_INSET = 1
 const ATTACHMENT_BEHAVIOR = Object.freeze([
   'ROTATION',
   'SCALE',
@@ -68,7 +69,7 @@ export function readHeroVitalBars(meta) {
   const bars = []
   const le = parseVitalNumber(meta[HERO_EX_LE])
   const leMax = parseVitalNumber(meta[HERO_EX_LE_MAX])
-  if (le != null || leMax != null) {
+  if (le != null) {
     bars.push({
       kind: 'le',
       value: le,
@@ -78,7 +79,7 @@ export function readHeroVitalBars(meta) {
   }
   const ae = parseVitalNumber(meta[HERO_EX_AE])
   const aeMax = parseVitalNumber(meta[HERO_EX_AE_MAX])
-  if (ae != null || aeMax != null) {
+  if (ae != null) {
     bars.push({
       kind: 'ae',
       value: ae,
@@ -86,12 +87,9 @@ export function readHeroVitalBars(meta) {
       ratio: vitalFillRatio(ae, aeMax),
     })
   }
-  const extra = String(meta[HERO_EX_EXTRA_FIELD] ?? '')
-    .trim()
-    .toLowerCase()
   const ke = parseVitalNumber(meta[HERO_EX_KE])
   const keMax = parseVitalNumber(meta[HERO_EX_KE_MAX])
-  if (extra === 'ke' || ke != null || keMax != null) {
+  if (ke != null) {
     bars.push({
       kind: 'ke',
       value: ke,
@@ -140,11 +138,39 @@ export function shouldShowVitalBarsForItem(item, opts = {}) {
  * @param {number} sceneDpi
  */
 export function vitalBarLayout(item, sceneDpi) {
-  const { width, height } = imageRenderSize(item, sceneDpi)
+  const { height } = imageRenderSize(item, sceneDpi)
   const center = tokenCenterScene(item, sceneDpi)
-  const barW = Math.max(36, Math.min(width * 0.92, 120))
   const top = center.y - height / 2
-  return { center, barW, tokenTop: top }
+  return { center, barW: VITAL_BAR_W, tokenTop: top }
+}
+
+/**
+ * Geometrie eines zentrierten Balkens inkl. Innenfüllung.
+ * Shape-Position ist in Owlbear der Mittelpunkt.
+ *
+ * @param {{ center: { x: number, y: number }, barW: number, tokenTop: number }} layout
+ * @param {number} stackIndexFromToken
+ * @param {number} ratio
+ */
+export function vitalBarGeometry(layout, stackIndexFromToken, ratio) {
+  const y =
+    layout.tokenTop -
+    BAR_ABOVE -
+    BAR_H / 2 -
+    stackIndexFromToken * (BAR_H + BAR_GAP)
+  const clamped = Math.max(0, Math.min(1, Number(ratio) || 0))
+  const innerW = Math.max(0, layout.barW - BAR_INSET * 2)
+  const fillW = innerW * clamped
+  const fillCenterX =
+    layout.center.x - layout.barW / 2 + BAR_INSET + fillW / 2
+  return {
+    y,
+    bgX: layout.center.x,
+    bgW: layout.barW,
+    fillX: fillCenterX,
+    fillW,
+    showFill: fillW > 0.05,
+  }
 }
 
 /**
@@ -154,21 +180,15 @@ export function vitalBarLayout(item, sceneDpi) {
  * @param {{ center: { x: number, y: number }, barW: number, tokenTop: number }} layout
  */
 function buildVitalBarPair(token, bar, stackIndexFromToken, layout) {
-  const y =
-    layout.tokenTop -
-    BAR_ABOVE -
-    BAR_H / 2 -
-    stackIndexFromToken * (BAR_H + BAR_GAP)
+  const geo = vitalBarGeometry(layout, stackIndexFromToken, bar.ratio)
   const bgId = vitalBarItemId(token.id, bar.kind, 'bg')
   const fillId = vitalBarItemId(token.id, bar.kind, 'fill')
-  const fillW = Math.max(0.5, layout.barW * bar.ratio)
-  const fillX = layout.center.x - layout.barW / 2 + fillW / 2
   const common = (id, name) =>
     buildShape()
       .id(id)
       .shapeType('RECTANGLE')
       .height(BAR_H)
-      .position({ x: layout.center.x, y })
+      .position({ x: geo.bgX, y: geo.y })
       .attachedTo(token.id)
       .disableAttachmentBehavior([...ATTACHMENT_BEHAVIOR])
       .layer('ATTACHMENT')
@@ -180,21 +200,46 @@ function buildVitalBarPair(token, bar, stackIndexFromToken, layout) {
       .strokeOpacity(0.85)
 
   const bg = common(bgId, `${bar.kind.toUpperCase()}-Balken`)
-    .width(layout.barW)
+    .width(geo.bgW)
     .fillColor('#1a1a1a')
     .fillOpacity(0.55)
     .strokeColor('#212121')
     .build()
 
+  if (!geo.showFill) return [bg]
+
   const fill = common(fillId, `${bar.kind.toUpperCase()}-Füllung`)
-    .width(fillW)
-    .position({ x: fillX, y })
+    .width(geo.fillW)
+    .height(Math.max(2, BAR_H - BAR_INSET * 2))
+    .position({ x: geo.fillX, y: geo.y })
     .fillColor(vitalBarFillColor(bar.kind, bar.ratio))
     .fillOpacity(0.92)
     .strokeOpacity(0)
     .build()
 
   return [bg, fill]
+}
+
+/**
+ * @param {import('@owlbear-rodeo/sdk').Item} item
+ * @param {number} sceneDpi
+ */
+async function resolveVitalBarLayout(item, sceneDpi) {
+  const fallback = vitalBarLayout(item, sceneDpi)
+  if (!OBR.isAvailable) return fallback
+  try {
+    const bounds = await OBR.scene.items.getItemBounds([item.id])
+    if (bounds?.center && bounds?.min) {
+      return {
+        center: { x: bounds.center.x, y: bounds.center.y },
+        barW: VITAL_BAR_W,
+        tokenTop: bounds.min.y,
+      }
+    }
+  } catch {
+    /* fallback */
+  }
+  return fallback
 }
 
 /**
@@ -219,7 +264,7 @@ export async function syncHeroVitalBars(items, options = {}) {
     const meta = item.metadata?.[TRACKER_ITEM_META_KEY]
     const bars = readHeroVitalBars(meta)
     if (bars.length === 0) continue
-    const layout = vitalBarLayout(item, sceneDpi)
+    const layout = await resolveVitalBarLayout(item, sceneDpi)
     bars.forEach((bar, idx) => {
       overlayItems.push(...buildVitalBarPair(item, bar, idx, layout))
     })

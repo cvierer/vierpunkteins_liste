@@ -16,19 +16,20 @@ const {
   readHeroVitalBars,
   shouldShowVitalBarsForItem,
   vitalBarFillColor,
+  vitalBarGeometry,
   vitalBarItemId,
   vitalFillRatio,
+  VITAL_BAR_W,
 } = await import('./heroVitalBarsOverlay.js')
 
 describe('readHeroVitalBars', () => {
-  it('liefert LE immer wenn Wert oder Max da ist, AE/KE nur wenn vorhanden', () => {
+  it('zeigt einen Balken nur wenn der aktuelle Wert eingetragen ist', () => {
     expect(
       readHeroVitalBars({
         heroExLe: '20',
         heroExLeMax: '30',
         heroExAe: '12',
         heroExAeMax: '18',
-        heroExExtraField: 'ke',
         heroExKe: '5',
         heroExKeMax: '10',
       }).map((b) => b.kind)
@@ -38,6 +39,8 @@ describe('readHeroVitalBars', () => {
       readHeroVitalBars({
         heroExLe: '10',
         heroExLeMax: '10',
+        heroExAeMax: '18',
+        heroExKeMax: '10',
       }).map((b) => b.kind)
     ).toEqual(['le'])
   })
@@ -74,5 +77,24 @@ describe('shouldShowVitalBarsForItem', () => {
     expect(vitalBarItemId('h1', 'le', 'fill')).toBe(
       'vierpunkteins/hero-vital/h1/le/fill'
     )
+  })
+
+  it('hält die Füllung im Balken und bildet den Prozentwert ab', () => {
+    const layout = {
+      center: { x: 100, y: 200 },
+      barW: VITAL_BAR_W,
+      tokenTop: 160,
+    }
+    const half = vitalBarGeometry(layout, 0, 0.5)
+    expect(half.bgX).toBe(100)
+    expect(half.bgW).toBe(VITAL_BAR_W)
+    expect(half.fillW).toBeCloseTo((VITAL_BAR_W - 2) * 0.5, 5)
+    expect(half.fillX).toBeGreaterThan(100 - VITAL_BAR_W / 2)
+    expect(half.fillX + half.fillW / 2).toBeLessThanOrEqual(
+      100 - VITAL_BAR_W / 2 + 1 + half.fillW + 0.001
+    )
+    const full = vitalBarGeometry(layout, 0, 1)
+    expect(full.fillW).toBe(VITAL_BAR_W - 2)
+    expect(full.fillX).toBe(100)
   })
 })
