@@ -113,9 +113,9 @@ describe('ringDiameter', () => {
 })
 
 describe('markerOutsideOffset', () => {
-  it('zeichnet das Blickrichtungs-Dreieck etwas kleiner', () => {
-    expect(MARKER_W).toBe(42)
-    expect(MARKER_H).toBe(52)
+  it('zeichnet das Blickrichtungs-Dreieck groesser', () => {
+    expect(MARKER_W).toBe(54)
+    expect(MARKER_H).toBe(68)
   })
 
   it('setzt die Dreieck-Basis in den Ring fuer eine gemeinsame Form', () => {
