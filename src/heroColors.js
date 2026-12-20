@@ -17,13 +17,14 @@ const HERO_PALETTE = [
   '#d946ef',
   '#ec4899',
   '#a0522d',
-  '#1e3a8a',
+  '#7c2d12',
 ]
 
-/** Alte, zu schwache Palettenfarben → kraeftigere Nachfolger. */
+/** Alte Palettenfarben → aktuelle Nachfolger. */
 const LEGACY_HERO_COLOR_MAP = Object.freeze({
   '#57534e': '#a0522d',
-  '#1e293b': '#1e3a8a',
+  '#1e293b': '#7c2d12',
+  '#1e3a8a': '#7c2d12',
 })
 
 /** @type {string[][]} Eine Reihe für die Farbauswahl in den Einstellungen. */

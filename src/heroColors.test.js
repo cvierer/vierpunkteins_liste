@@ -25,8 +25,8 @@ describe('HERO_PALETTE_ROWS', () => {
     }
   })
 
-  it('setzt rechts kraeftiges Braun und Schwarzblau', () => {
-    expect(HERO_PALETTE_ROWS[0].slice(-2)).toEqual(['#a0522d', '#1e3a8a'])
+  it('setzt rechts kraeftiges Braun und dunkles Rotbraun', () => {
+    expect(HERO_PALETTE_ROWS[0].slice(-2)).toEqual(['#a0522d', '#7c2d12'])
   })
 })
 
@@ -46,9 +46,10 @@ describe('readHeroBgColor', () => {
     expect(readHeroBgColor({ [HERO_BG_COLOR]: '#aabbcc' })).toBe('#aabbcc')
   })
 
-  it('ersetzt die alten schwachen Braun- und Schwarzblau-Toene', () => {
+  it('ersetzt die alten schwachen Palettenfarben', () => {
     expect(readHeroBgColor({ [HERO_BG_COLOR]: '#57534e' })).toBe('#a0522d')
-    expect(readHeroBgColor({ [HERO_BG_COLOR]: '#1e293b' })).toBe('#1e3a8a')
+    expect(readHeroBgColor({ [HERO_BG_COLOR]: '#1e293b' })).toBe('#7c2d12')
+    expect(readHeroBgColor({ [HERO_BG_COLOR]: '#1e3a8a' })).toBe('#7c2d12')
   })
 
   it('liefert null bei ungültigen oder fehlenden Werten', () => {
