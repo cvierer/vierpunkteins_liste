@@ -65,6 +65,43 @@ function isFirstPhaseConvertAllowed(
 }
 
 /**
+ * Ansage-Fenster des Helden, unabhängig von Schloss und Rolle.
+ * Außerhalb dieses Fensters „kann der Held eigentlich nicht mehr umwandeln“.
+ *
+ * @param {unknown} trackerMeta
+ * @param {string | null | undefined} rowActiveId
+ * @param {string | null | undefined} rowActivePhaseLinkId
+ * @param {number | null | undefined} currentNavIni
+ * @param {{ ownerItemId?: string | null, visibilityCtx?: ReturnType<typeof buildConvertListVisibilityCtx> | null } | null | undefined} [options]
+ */
+export function isHeroConvertWindowOpen(
+  trackerMeta,
+  rowActiveId,
+  rowActivePhaseLinkId,
+  currentNavIni,
+  options = null
+) {
+  if (isHeroConvertAnytimeMode(trackerMeta)) return true
+  const atRoundBoundary =
+    !rowActivePhaseLinkId &&
+    (rowActiveId === ROUND_START_STEP_ID || rowActiveId === ROUND_END_STEP_ID)
+  if (atRoundBoundary) return true
+  if (!trackerMeta || typeof trackerMeta !== 'object') return false
+  if (trackerMeta.convertAllowEntireRound) return true
+  if (trackerMeta.convertAllowFirstPhase) {
+    const ownerItemId = options?.ownerItemId ?? null
+    const visibilityCtx = options?.visibilityCtx ?? null
+    return isFirstPhaseConvertAllowed(
+      trackerMeta,
+      ownerItemId,
+      visibilityCtx,
+      currentNavIni
+    )
+  }
+  return false
+}
+
+/**
  * @param {unknown} trackerMeta
  * @param {string | null | undefined} rowActiveId
  * @param {string | null | undefined} rowActivePhaseLinkId
@@ -81,25 +118,58 @@ export function isHeroConvertAllowedForViewer(
   if (isGmSync()) return true
   const lock = getRoomSettings().convertLockState
   if (lock === 'closed') return false
-  if (isHeroConvertAnytimeMode(trackerMeta)) return true
   if (lock === 'open') return true
-  const atRoundBoundary =
-    !rowActivePhaseLinkId &&
-    (rowActiveId === ROUND_START_STEP_ID || rowActiveId === ROUND_END_STEP_ID)
-  if (atRoundBoundary) return true
-  if (!trackerMeta) return false
-  if (trackerMeta.convertAllowEntireRound) return true
-  if (trackerMeta.convertAllowFirstPhase) {
-    const ownerItemId = options?.ownerItemId ?? null
-    const visibilityCtx = options?.visibilityCtx ?? null
-    return isFirstPhaseConvertAllowed(
+  return isHeroConvertWindowOpen(
+    trackerMeta,
+    rowActiveId,
+    rowActivePhaseLinkId,
+    currentNavIni,
+    options
+  )
+}
+
+/**
+ * Hinweis-Cursor/Tooltip: Held kann nach der Ansage-Regel nicht mehr umwandeln,
+ * oder der Spieler darf wegen geschlossenem Schloss nicht umwandeln.
+ *
+ * @param {unknown} trackerMeta
+ * @param {string | null | undefined} rowActiveId
+ * @param {string | null | undefined} rowActivePhaseLinkId
+ * @param {number | null | undefined} currentNavIni
+ * @param {{ ownerItemId?: string | null, visibilityCtx?: ReturnType<typeof buildConvertListVisibilityCtx> | null } | null | undefined} [options]
+ */
+export function shouldShowHeroConvertHint(
+  trackerMeta,
+  rowActiveId,
+  rowActivePhaseLinkId,
+  currentNavIni,
+  options = null
+) {
+  if (
+    !isHeroConvertWindowOpen(
       trackerMeta,
-      ownerItemId,
-      visibilityCtx,
-      currentNavIni
+      rowActiveId,
+      rowActivePhaseLinkId,
+      currentNavIni,
+      options
     )
+  ) {
+    return true
   }
-  return false
+  if (isGmSync()) return false
+  return getRoomSettings().convertLockState === 'closed'
+}
+
+/**
+ * @param {boolean} convertHint
+ * @param {boolean} convertAllowed
+ */
+export function heroConvertHintTooltip(convertHint, convertAllowed) {
+  if (!convertHint) return ''
+  if (convertAllowed) {
+    return 'Hinweis: Dieser Held kann nach der Ansage-Regel nicht mehr umwandeln.'
+  }
+  return 'Dieser Held kann nicht mehr umwandeln.'
 }
 
 /** Primär-Umtauschpfeile anzeigen (nicht nur klickbar). */

@@ -4447,7 +4447,7 @@ select.init-row-extra-select {
   cursor: pointer;
 }
 
-.init-kr-primary-shell--nav-blocked .init-kr-primary-main__exec:not(:disabled) {
+.init-kr-primary-shell--convert-hint .init-kr-primary-main__exec:not(:disabled) {
   cursor: not-allowed;
 }
 

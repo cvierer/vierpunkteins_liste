@@ -2,8 +2,10 @@
 import { canEditSceneItem, isGmSync } from './editAccess.js'
 import {
   buildConvertListVisibilityCtx,
+  heroConvertHintTooltip,
   isHeroConvertAllowedForViewer,
   isHeroConvertAnytimeMode,
+  shouldShowHeroConvertHint,
   shouldShowKrPrimaryConvertSwitch,
 } from './convertLockViewer.js'
 import {
@@ -548,7 +550,26 @@ function syncKrPrimaryStampGatesInList(listRoot, items, opts = {}) {
           !zaoSlotOverride?.heroExtra &&
           !zaoSlotOverride?.lhEnd,
         lhNeedsSecond: false,
-        convertAllowedByLock: true,
+        convertAllowedByLock: isHeroConvertAllowedForViewer(
+          trackerMeta,
+          rowActiveId,
+          rowActivePhaseLinkId,
+          navRenderCtx.currentNavIniForRender,
+          {
+            ownerItemId,
+            visibilityCtx: navRenderCtx.visibilityCtxForRender,
+          }
+        ),
+        convertHint: shouldShowHeroConvertHint(
+          trackerMeta,
+          rowActiveId,
+          rowActivePhaseLinkId,
+          navRenderCtx.currentNavIniForRender,
+          {
+            ownerItemId,
+            visibilityCtx: navRenderCtx.visibilityCtxForRender,
+          }
+        ),
         switchLocked: false,
         isHeroExtraSlot: Boolean(zaoSlotOverride?.heroExtra),
       }
@@ -1716,6 +1737,7 @@ function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
     isRegularZaoSlot = false,
     lhNeedsSecond = false,
     convertAllowedByLock = true,
+    convertHint = false,
     switchLocked = false,
     isHeroExtraSlot = false,
   } = ctx
@@ -1932,14 +1954,18 @@ function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
     'init-kr-primary-main--stampable-now',
     Boolean(primaryStampHighlight)
   )
+  const convertHintText = heroConvertHintTooltip(convertHint, convertAllowedByLock)
+  shell.classList.toggle('init-kr-primary-shell--convert-hint', Boolean(convertHint))
   exec.title = canEdit
-    ? isUoKind
-      ? 'Umwandel-Objekt (UO): Ladung liegt im Abwehr-Schild — nicht stempelbar; Klick auf das Icon wählt die andere Aktion.'
-      : kind === 'lh'
-        ? lhVoided
-          ? `${ACTION_STAMP_LABEL[KR_LH_ACTION]}: Ladungen ins Abwehr-Schild gelegt — unten Schild zurück ins Feld; Rechtsklick hebt die Leerung auf (ohne Stempel).`
-          : `${primaryTooltipLabel}: wird bei der Navigation automatisch abgeschlossen (nur Anzeige).`
-        : `${primaryTooltipLabel}: Klick wechselt die Aktion; Stempel bei der Navigation.`
+    ? convertHintText
+      ? convertHintText
+      : isUoKind
+        ? 'Umwandel-Objekt (UO): Ladung liegt im Abwehr-Schild — nicht stempelbar; Klick auf das Icon wählt die andere Aktion.'
+        : kind === 'lh'
+          ? lhVoided
+            ? `${ACTION_STAMP_LABEL[KR_LH_ACTION]}: Ladungen ins Abwehr-Schild gelegt — unten Schild zurück ins Feld; Rechtsklick hebt die Leerung auf (ohne Stempel).`
+            : `${primaryTooltipLabel}: wird bei der Navigation automatisch abgeschlossen (nur Anzeige).`
+          : `${primaryTooltipLabel}: Klick wechselt die Aktion; Stempel bei der Navigation.`
     : `${primaryTooltipLabel} (nur Anzeige)`
 
   const switchTitleSuffix = iniLocked ? iniLockHint : ''
@@ -2187,6 +2213,16 @@ function appendKrPrimarySplitCell(
     isRegularZaoSlot,
     lhNeedsSecond,
     convertAllowedByLock,
+    convertHint: shouldShowHeroConvertHint(
+      trackerMeta,
+      convertCheckCtx?.rowActiveId ?? null,
+      convertCheckCtx?.rowActivePhaseLinkId ?? null,
+      convertCheckCtx?.currentNavIni ?? null,
+      {
+        ownerItemId,
+        visibilityCtx: convertCheckCtx?.visibilityCtx ?? null,
+      }
+    ),
     switchLocked,
     isHeroExtraSlot,
   }
@@ -2433,7 +2469,18 @@ function appendKrPrimarySplitCell(
     exec.addEventListener('click', (e) => {
       e.preventDefault()
       e.stopPropagation()
-      void enqueuePrimarySwitch('next')
+      void (async () => {
+        let metaForCheck = trackerMeta
+        try {
+          const freshItems = await OBR.scene.items.getItems([ownerItemId])
+          metaForCheck =
+            freshItems?.[0]?.metadata?.[TRACKER_ITEM_META_KEY] ?? trackerMeta
+        } catch {
+          /* render-closure fallback */
+        }
+        if (!isConvertAllowedLive(metaForCheck)) return
+        await enqueuePrimarySwitch('next')
+      })()
     })
   }
   const displayIsUoKind = kind === 'uo'

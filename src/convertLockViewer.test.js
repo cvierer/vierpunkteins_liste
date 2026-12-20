@@ -15,8 +15,10 @@ import {
   buildConvertListVisibilityCtx,
   hasPassedHeroMotherTurnStep,
   isHeroConvertAllowedForViewer,
+  isHeroConvertWindowOpen,
   isRegularZaoUnset,
   shouldHideEmptySecondActionRow,
+  shouldShowHeroConvertHint,
   shouldShowKrPrimaryConvertSwitch,
 } from './convertLockViewer.js'
 
@@ -62,6 +64,26 @@ describe('isHeroConvertAllowedForViewer', () => {
         12
       )
     ).toBe(false)
+  })
+
+  it('Hinweis wenn Ansage-Fenster zu ist, auch bei Schloss offen und SL', () => {
+    vi.mocked(getRoomSettings).mockReturnValue({ convertLockState: 'open' })
+    expect(
+      isHeroConvertWindowOpen({ initiative: 10 }, 'hero-1', 'phase-link', 5)
+    ).toBe(false)
+    expect(
+      shouldShowHeroConvertHint({ initiative: 10 }, 'hero-1', 'phase-link', 5)
+    ).toBe(true)
+    expect(
+      isHeroConvertAllowedForViewer({ initiative: 10 }, 'hero-1', 'phase-link', 5)
+    ).toBe(true)
+    vi.mocked(isGmSync).mockReturnValue(true)
+    expect(
+      shouldShowHeroConvertHint({ initiative: 10 }, 'hero-1', 'phase-link', 5)
+    ).toBe(true)
+    expect(
+      isHeroConvertAllowedForViewer({ initiative: 10 }, 'hero-1', 'phase-link', 5)
+    ).toBe(true)
   })
 
   it('Schloss offen: Spieler erlaubt', () => {
