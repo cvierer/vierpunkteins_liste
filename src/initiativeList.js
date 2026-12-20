@@ -91,12 +91,7 @@ import {
   SVG_ABW_SHIELD_DARK,
   SVG_PRIMARY_ACTION,
   SVG_PRIMARY_ATTACK,
-  SVG_PRIMARY_LH_STAR,
   SVG_PRIMARY_UO_DASHED,
-  SVG_LH_FRAME,
-  SVG_LH_SAND_TOP,
-  SVG_LH_SAND_BOTTOM,
-  SVG_LH_STREAM,
   SVG_UO_CONVERT_SHIELD,
 } from './krPrimaryKindIcons.js'
 import {
@@ -796,7 +791,10 @@ function remountOrPatchLhCounterInRow(
   let hideAbw = false
   if (isPhaseRow && phaseLinkId) {
     const slot = readZaoSlot(trackerMeta, phaseLinkId)
-    if (slot?.kind === 'lh' && slot.marks >= 1) {
+    if (
+      (slot?.kind === 'lh' || slot?.kind === 'sra') &&
+      slot.marks >= 1
+    ) {
       zaoSlotOverride = { ...slot, linkId: phaseLinkId }
     }
     hideAbw = true
@@ -814,9 +812,10 @@ function remountOrPatchLhCounterInRow(
     ) && combat.currentTurnSubStep !== 'reaction'
   const canEdit = item ? canEditSceneItem(item) : false
 
+  const motherKind = readKrFirstSlotKind(trackerMeta)
   const isSetupKindLh = isPhaseRow
     ? Boolean(zaoSlotOverride)
-    : readKrFirstSlotKind(trackerMeta) === 'lh'
+    : motherKind === 'lh' || motherKind === 'sra'
   const suppressedByLhEnd =
     !isPhaseRow &&
     isLhActive(trackerMeta) &&
@@ -1360,7 +1359,7 @@ const ACTION_STAMP_LABEL = Object.freeze({
   [KR_ABW]: 'Abwehr',
   [KR_SRA]: 'S.R.A.',
   [KR_FREE_ACTION]: 'F.A.',
-  [KR_LH_ACTION]: 'L.H.',
+  [KR_LH_ACTION]: 'S.R.A.',
 })
 
 function availableFreeActions(usedRaw, faMaxRaw) {
@@ -1502,8 +1501,7 @@ const STAMP_KIND_DEFAULT_COLOR = Object.freeze({
 function stampKindIconMarkup(kind) {
   if (kind === 'ang') return SVG_PRIMARY_ATTACK
   if (kind === 'abw') return SVG_ABW_SHIELD
-  if (kind === 'sra') return SVG_PRIMARY_ACTION
-  if (kind === 'lh') return SVG_PRIMARY_LH_STAR
+  if (kind === 'sra' || kind === 'lh') return SVG_PRIMARY_ACTION
   return SVG_FA_BOLT
 }
 
@@ -1619,11 +1617,8 @@ function krPrimaryKindLabelLong(kind) {
   if (kind === 'uo') {
     return 'Umwandel-Objekt (UO) — Ladung im Abwehr-Schild'
   }
-  if (kind === 'sra') {
-    return 'Sonstige reg. Aktion (A) — z. B. Atem holen, Bewegen, Position, Taktik'
-  }
-  if (kind === 'lh') {
-    return 'Längerfristige Handlung (L.H.)'
+  if (kind === 'sra' || kind === 'lh') {
+    return 'S.R.A. — Dauer 1 wie bisherige S.R.A.; höhere Dauer wie Längerfristige Handlung'
   }
   return 'Angriff (AN)'
 }
@@ -1631,8 +1626,7 @@ function krPrimaryKindLabelLong(kind) {
 /** @param {'ang' | 'sra' | 'lh' | 'uo'} kind */
 function krPrimaryMainKindClass(kind) {
   if (kind === 'uo') return 'uo'
-  if (kind === 'sra') return 'sra'
-  if (kind === 'lh') return 'lh'
+  if (kind === 'sra' || kind === 'lh') return 'sra'
   return 'ang'
 }
 
@@ -1704,19 +1698,6 @@ function applyHeroPrimaryIconColor(root, trackerMeta) {
   }
 }
 
-// Laufende L.H.: Sanduhr aus Frame + zwei Sand-Layern + Rieselstrahl. Der
-// Fuellstand wird in CSS ueber --lh-pie-frac maskiert (Sand von oben nach unten).
-function lhHourglassPieMarkup() {
-  return (
-    '<span class="init-kr-primary-lh-hg" aria-hidden="true">' +
-    `<span class="init-kr-primary-lh-hg__frame">${SVG_LH_FRAME}</span>` +
-    `<span class="init-kr-primary-lh-hg__sand init-kr-primary-lh-hg__sand--top">${SVG_LH_SAND_TOP}</span>` +
-    `<span class="init-kr-primary-lh-hg__sand init-kr-primary-lh-hg__sand--bottom">${SVG_LH_SAND_BOTTOM}</span>` +
-    `<span class="init-kr-primary-lh-hg__stream">${SVG_LH_STREAM}</span>` +
-    '</span>'
-  )
-}
-
 function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
   const { shell, main, exec, icon, prevBtn, nextBtn, switchCol } = els
   const {
@@ -1746,7 +1727,7 @@ function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
       : kind === 'sra'
         ? `${ACTION_STAMP_LABEL[KR_SRA]}: Sonstige reguläre Aktion wie Atem holen, Bewegen, Position und Taktik`
         : kind === 'lh'
-          ? ACTION_STAMP_LABEL[KR_LH_ACTION]
+          ? `${ACTION_STAMP_LABEL[KR_SRA]}: Sonstige reguläre Aktion wie Atem holen, Bewegen, Position und Taktik`
           : ACTION_STAMP_LABEL[KR_ANG]
 
   shell.dataset.krSlotKind = kind
@@ -1793,14 +1774,12 @@ function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
   if (kind === 'uo') {
     icon.classList.add('init-kr-primary-main__icon--uo-slot')
     icon.innerHTML = SVG_PRIMARY_UO_DASHED
-  } else if (kind === 'sra') {
-    icon.innerHTML = SVG_PRIMARY_ACTION
-  } else if (kind === 'lh') {
-    if (lhVoided) {
+  } else if (kind === 'sra' || kind === 'lh') {
+    if (kind === 'lh' && lhVoided) {
       icon.classList.add('init-kr-primary-main__icon--lh-split')
       icon.innerHTML =
         '<span class="init-kr-primary-lh-split" aria-hidden="true"><span class="init-kr-primary-lh-split__live init-kr-primary-lh-split__live--void"></span><span class="init-kr-primary-lh-split__blank"></span></span>'
-    } else if (lhStatePrimary.max > 0) {
+    } else if (kind === 'lh' && lhStatePrimary.max > 0) {
       const heroIniNum = (() => {
         const raw = trackerMeta?.initiative
         const n = Number(String(raw ?? '').trim().replace(',', '.'))
@@ -1829,12 +1808,12 @@ function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
       )
       icon.classList.add('init-kr-primary-main__icon--lh-pie')
       icon.style.setProperty('--lh-pie-frac', String(lhPieFracValue))
-      icon.innerHTML = lhHourglassPieMarkup()
+      icon.innerHTML = SVG_PRIMARY_ACTION
       if (lhPieFracValue >= 1) {
         icon.classList.add('init-kr-primary-main__icon--lh-pie-full')
       }
     } else {
-      icon.innerHTML = SVG_PRIMARY_LH_STAR
+      icon.innerHTML = SVG_PRIMARY_ACTION
     }
   } else {
     icon.innerHTML = SVG_PRIMARY_ATTACK
@@ -1951,12 +1930,12 @@ function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
   )
   exec.title = canEdit
     ? isUoKind
-      ? 'Umwandel-Objekt (UO): Ladung liegt im Abwehr-Schild — nicht stempelbar; Pfeile wählen andere Aktion.'
+      ? 'Umwandel-Objekt (UO): Ladung liegt im Abwehr-Schild — nicht stempelbar; Klick auf das Icon wählt die andere Aktion.'
       : kind === 'lh'
         ? lhVoided
           ? `${ACTION_STAMP_LABEL[KR_LH_ACTION]}: Ladungen ins Abwehr-Schild gelegt — unten Schild zurück ins Feld; Rechtsklick hebt die Leerung auf (ohne Stempel).`
           : `${primaryTooltipLabel}: wird bei der Navigation automatisch abgeschlossen (nur Anzeige).`
-        : `${primaryTooltipLabel}: wird bei der Navigation automatisch gestempelt (nur Anzeige).`
+        : `${primaryTooltipLabel}: Klick wechselt die Aktion; Stempel bei der Navigation.`
     : `${primaryTooltipLabel} (nur Anzeige)`
 
   const switchTitleSuffix = iniLocked ? iniLockHint : ''
@@ -1981,7 +1960,7 @@ function syncKrPrimaryShellKindVisual(els, kind, trackerMeta, ctx) {
  * Erstes Feld: oben Aktionstyp (AN / A / LH), unten einmalige Ladung in Typfarbe.
  * Ladung voll (Zähler 0): Klick unten stempelt wie bisher und verbraucht die Ladung (oben verbraucht, unten leer).
  * Rechtsklick irgendwo auf dem Kästchen: Ladung zurück, letzter Stempel dieser Aktion entfernen (Zähler −1).
- * Oben: Klick schaltet zyklisch AN → A → L.H. (ohne Dropdown).
+ * Klick auf das Icon schaltet zyklisch AN → S.R.A. → leer (ohne Tauschpfeile).
  * Ladung stempeln nur, wenn die Kampf-Navigation auf dieser Zeile steht (`primaryLadungAllowed`).
  *
  * @param {{ rootCount: number, badgeNumber: number, canCreateSecondAction: boolean, title?: string } | null | undefined} [secondActionBadgeUi]
@@ -2056,34 +2035,18 @@ function appendKrPrimarySplitCell(
   const kindLabelLong =
     kind === 'uo'
       ? 'Umwandel-Objekt (UO) — Ladung im Abwehr-Schild'
-      : kind === 'sra'
-        ? 'Sonstige reg. Aktion (A) — z. B. Atem holen, Bewegen, Position, Taktik'
-        : kind === 'lh'
-          ? 'Längerfristige Handlung (L.H.)'
-          : 'Angriff (AN)'
+      : kind === 'sra' || kind === 'lh'
+        ? 'S.R.A. — Dauer 1 wie bisherige S.R.A.; höhere Dauer wie Längerfristige Handlung'
+        : 'Angriff (AN)'
   const primaryTooltipLabel =
     kind === 'uo'
       ? 'Umwandel-Objekt (UO)'
-      : kind === 'sra'
-        ? `${labelDe}: Sonstige reguläre Aktion wie Atem holen, Bewegen, Position und Taktik`
+      : kind === 'sra' || kind === 'lh'
+        ? `${ACTION_STAMP_LABEL[KR_SRA]}: Sonstige reguläre Aktion wie Atem holen, Bewegen, Position und Taktik`
         : labelDe
-  const switchCol = document.createElement('div')
-  switchCol.className = 'init-kr-primary-switch'
-  const prevBtn = document.createElement('button')
-  prevBtn.type = 'button'
-  prevBtn.className = 'init-kr-primary-switch__btn'
-  prevBtn.innerHTML =
-    '<svg class="init-kr-primary-switch__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 12" width="12" height="8" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m3 9 7-6 7 6"/></svg>'
-  prevBtn.title = `Vorige Aktion (${kindLabelLong})${iniLocked ? iniLockHint : ''}`
-  prevBtn.setAttribute('aria-label', 'Vorige Aktion wählen')
   // Helden-Zusatz-Objekte (`heroExtra`) und n.A.-Anker (`lhEnd`) bleiben fix.
-  // Sonst gilt für Spieler das Umwandelschloss, ob Umtauschpfeile sichtbar sind.
   const isHeroExtraSlot = isZaoSlot && Boolean(zaoSlotOverride.heroExtra)
   const isLhEndSlot = isZaoSlot && Boolean(zaoSlotOverride.lhEnd)
-  // n.A.-Slot (lhEnd): solange die L.H. Aktionen sperrt, ist er der reine
-  // L.H.-Pie-Stempel-Anker — Kind-Switch (Ang/SRA/L.H.) bleibt gesperrt. In
-  // der End-KR (L.H. laeuft, sperrt aber keine Aktionen mehr) wird er wieder
-  // ein regulaeres 2.AO: Umwandelpfeile frei, voller Zyklus, sofort farbig.
   const lhEndSlotConvertNow = isLhEndSlotConvertible(
     isLhEndSlot,
     isLhLockingActions(trackerMeta, combatRound)
@@ -2091,22 +2054,9 @@ function appendKrPrimarySplitCell(
   const switchLocked = isHeroExtraSlot || (isLhEndSlot && !lhEndSlotConvertNow)
   const isRegularZaoSlot =
     isZaoSlot && !isHeroExtraSlot && (!isLhEndSlot || lhEndSlotConvertNow)
-  prevBtn.disabled = !canEdit || switchLocked
-  if (switchLocked) {
-    prevBtn.title = 'ZAO: Aktion ist fest und kann nicht umgeschaltet werden.'
-  }
-  const nextBtn = document.createElement('button')
-  nextBtn.type = 'button'
-  nextBtn.className = 'init-kr-primary-switch__btn'
-  nextBtn.innerHTML =
-    '<svg class="init-kr-primary-switch__svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 12" width="12" height="8" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m3 3 7 6 7-6"/></svg>'
-  nextBtn.title = `Nächste Aktion (${kindLabelLong})${iniLocked ? iniLockHint : ''}`
-  nextBtn.setAttribute('aria-label', 'Nächste Aktion wählen')
-  nextBtn.disabled = !canEdit || switchLocked
-  if (switchLocked) {
-    nextBtn.title = prevBtn.title
-  }
-  switchCol.append(prevBtn, nextBtn)
+  const prevBtn = null
+  const nextBtn = null
+  const switchCol = null
 
   // Mit der 1-Ladung-pro-Objekt-Regel gibt es keine zweite Ladung und kein
   // „voided“-Halbstern-Layout mehr; Mutter L.H. zeigt entweder Stern (geladen)
@@ -2124,11 +2074,9 @@ function appendKrPrimarySplitCell(
     'init-kr-primary-main init-kr-primary-main--' +
     (kind === 'uo'
       ? 'uo'
-      : kind === 'sra'
+      : kind === 'sra' || kind === 'lh'
         ? 'sra'
-        : kind === 'lh'
-          ? 'lh'
-          : 'ang')
+        : 'ang')
   if (lhNeedsSecond) {
     main.classList.add('init-kr-primary-main--lh-wait-second')
   }
@@ -2191,25 +2139,23 @@ function appendKrPrimarySplitCell(
   if (kind === 'uo') {
     icon.classList.add('init-kr-primary-main__icon--uo-slot')
     icon.innerHTML = SVG_PRIMARY_UO_DASHED
-  } else if (kind === 'sra') {
-    icon.innerHTML = SVG_PRIMARY_ACTION
-  } else if (kind === 'lh') {
-    if (lhVoided) {
+  } else if (kind === 'sra' || kind === 'lh') {
+    if (kind === 'lh' && lhVoided) {
       icon.classList.add('init-kr-primary-main__icon--lh-split')
       icon.innerHTML =
         '<span class="init-kr-primary-lh-split" aria-hidden="true"><span class="init-kr-primary-lh-split__live init-kr-primary-lh-split__live--void"></span><span class="init-kr-primary-lh-split__blank"></span></span>'
-    } else if (lhNeedsSecond) {
+    } else if (kind === 'lh' && lhNeedsSecond) {
       icon.classList.add('init-kr-primary-main__icon--lh-split')
-      icon.innerHTML = `<span class="init-kr-primary-lh-split"><span class="init-kr-primary-lh-split__live init-kr-primary-lh-split__live--half-star">${SVG_PRIMARY_LH_STAR}</span><span class="init-kr-primary-lh-split__blank"></span></span>`
-    } else if (lhPieFracValue !== null) {
+      icon.innerHTML = `<span class="init-kr-primary-lh-split"><span class="init-kr-primary-lh-split__live init-kr-primary-lh-split__live--half-star">${SVG_PRIMARY_ACTION}</span><span class="init-kr-primary-lh-split__blank"></span></span>`
+    } else if (kind === 'lh' && lhPieFracValue !== null) {
       icon.classList.add('init-kr-primary-main__icon--lh-pie')
       icon.style.setProperty('--lh-pie-frac', String(lhPieFracValue))
-      icon.innerHTML = lhHourglassPieMarkup()
+      icon.innerHTML = SVG_PRIMARY_ACTION
       if (lhPieFullyFilled) {
         icon.classList.add('init-kr-primary-main__icon--lh-pie-full')
       }
     } else {
-      icon.innerHTML = SVG_PRIMARY_LH_STAR
+      icon.innerHTML = SVG_PRIMARY_ACTION
     }
   } else {
     icon.innerHTML = SVG_PRIMARY_ATTACK
@@ -2480,12 +2426,7 @@ function appendKrPrimarySplitCell(
   }
 
   if (canEdit && !switchLocked) {
-    prevBtn.addEventListener('click', (e) => {
-      e.preventDefault()
-      e.stopPropagation()
-      void enqueuePrimarySwitch('prev')
-    })
-    nextBtn.addEventListener('click', (e) => {
+    exec.addEventListener('click', (e) => {
       e.preventDefault()
       e.stopPropagation()
       void enqueuePrimarySwitch('next')
@@ -2594,26 +2535,8 @@ function appendKrPrimarySplitCell(
   }
   main.appendChild(exec)
 
-  const hideConvertSwitchForLockMount = !shouldShowKrPrimaryConvertSwitch(
-    convertAllowedByLock,
-    switchLocked
-  )
-  const hideSwitchColAtMount =
-    isHeroExtraSlot || hideConvertSwitchForLockMount
-  // Bei reiner L.H.-Sperre die Switch-Spalte im DOM behalten (CSS-versteckt),
-  // damit sie nach L.H.-Abbruch ohne Full-Remount wieder eingeblendet werden
-  // kann. Convert-Lock-/HeroExtra-Faelle bleiben abgehaengt (Verhalten unveraendert).
-  const keepSwitchColMounted = !hideConvertSwitchForLockMount && !isHeroExtraSlot
-  if (hideSwitchColAtMount && !keepSwitchColMounted) {
-    shell.append(main)
-    shell.classList.add('init-kr-primary-shell--no-switch')
-  } else {
-    shell.append(switchCol, main)
-    shell.classList.toggle(
-      'init-kr-primary-shell--no-switch',
-      hideSwitchColAtMount
-    )
-  }
+  shell.append(main)
+  shell.classList.add('init-kr-primary-shell--no-switch')
   container.appendChild(shell)
   try {
     syncKrPrimaryShellKindVisual(switchEls, kind, trackerMeta, visualCtx)
@@ -2623,9 +2546,9 @@ function appendKrPrimarySplitCell(
 }
 
 /**
- * L.H.-Counter-Eingabefeld: leer bis Eingabe, Bereich 2–99.
- * Blur / Navigation / Enter / Pfeil-Navigation commit den Wert via `commitLhValue`
- * (leer = kein Commit, keine still gesetzte Vorgabe).
+ * S.R.A.-Dauerfeld: Standard 1, Bereich 1–99.
+ * Dauer 1 bleibt S.R.A.; Dauer > 1 startet die Längerfristige Handlung.
+ * Blur / Navigation / Enter / Pfeil-Navigation commit den Wert.
  *
  * @param {boolean} [lhStartAllowed] nur wenn die Initiative-Navigation auf dieser Zeile steht (`primaryLadungAllowed`).
  */
@@ -2639,7 +2562,7 @@ function createLhCounterInputWidget(
 ) {
   const wrap = document.createElement('div')
   wrap.className = 'init-lh-counter'
-  wrap.setAttribute('aria-label', 'L.H.-Counter (2–99 Aktionen)')
+  wrap.setAttribute('aria-label', 'S.R.A.-Dauer (1–99 Aktionen)')
 
   /** @param {string} raw */
   const parseLhTarget = (raw) => {
@@ -2647,7 +2570,7 @@ function createLhCounterInputWidget(
     if (t === '') return null
     const x = Math.floor(Number(t.replace(',', '.')))
     if (!Number.isFinite(x)) return null
-    return Math.max(2, Math.min(99, x))
+    return Math.max(1, Math.min(99, x))
   }
 
   const input = document.createElement('input')
@@ -2672,11 +2595,11 @@ function createLhCounterInputWidget(
       input.dataset.lhFractLen = '4'
     }
   } else {
-    input.value = ''
-    input.setAttribute('aria-label', 'L.H.-Counter Ziel')
+    input.value = '1'
+    input.setAttribute('aria-label', 'S.R.A.-Dauer')
     input.title = lhStartAllowed
-      ? 'Counter-Zielwert (2–99): Zahl tippen. Verlassen (Tab / Enter / Navigation) startet die Längerfristige Handlung. Leer lassen bricht nichts aus.'
-      : 'L.H. starten geht nur, wenn die Navigation auf dieser Heldenzeile steht.'
+      ? 'Dauer (1–99): 1 = S.R.A. wie bisher; höhere Zahl startet eine Längerfristige Handlung.'
+      : 'S.R.A.-Dauer ändern geht nur, wenn die Navigation auf dieser Heldenzeile steht.'
     input.readOnly = !canEdit || !lhStartAllowed
   }
 
@@ -2695,6 +2618,10 @@ function createLhCounterInputWidget(
     if (!canEdit || committed || isRunning || !lhStartAllowed) return null
     const v = parseLhTarget(input.value)
     if (v == null) return null
+    if (v === 1) {
+      input.value = '1'
+      return null
+    }
     committed = true
     commitPromise = commitLhValue(ownerItemId, String(v), {
       commitIni: navRenderCtx.currentNavIniForRender,
@@ -3191,13 +3118,15 @@ function syncLhAbwContainer(
     visibilityCtx = null,
   } = opts
 
+  const motherKindNow = readKrFirstSlotKind(trackerMeta)
   const motherKindIsLh =
-    !zaoSlotOverride && readKrFirstSlotKind(trackerMeta) === 'lh'
+    !zaoSlotOverride && (motherKindNow === 'lh' || motherKindNow === 'sra')
   const lhSt = readLhState(trackerMeta)
   let lhAtAbwActive = false
   if (zaoSlotOverride) {
     lhAtAbwActive =
-      zaoSlotOverride.kind === 'lh' && zaoSlotOverride.marks >= 1
+      (zaoSlotOverride.kind === 'lh' || zaoSlotOverride.kind === 'sra') &&
+      zaoSlotOverride.marks >= 1
   } else if (!hideAbw) {
     // Konfiguriert (max=0) oder laufend — Ablauf setzt Meta auf kind=ang.
     lhAtAbwActive = motherKindIsLh
@@ -3268,7 +3197,7 @@ function syncLhAbwContainer(
   counter.classList.add('init-lh-counter--at-abw')
   const lhOverlayEligible =
     motherKindIsLh ||
-    (zaoSlotOverride?.kind === 'lh' &&
+    ((zaoSlotOverride?.kind === 'lh' || zaoSlotOverride?.kind === 'sra') &&
       (lhAtAbwActive || isLhActive(trackerMeta)))
   if (lhOverlayEligible && lhSt.max === 0 && canEdit && primaryLadungAllowed) {
     appendLhPlayOverlay(counter)

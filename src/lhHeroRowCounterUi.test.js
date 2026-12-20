@@ -134,7 +134,7 @@ function fireCombatChange() {
 }
 
 describe('L.H.-Kästchen in der Heldenzeile (Switch + inkrementelle Nav)', () => {
-  it('zeigt L.H.-Kästchen inkl. Play & Editierbarkeit nach Pfeil-Wechsel auf L.H. auch nach inkrementeller Nav', async () => {
+  it('zeigt S.R.A.-Dauerfeld inkl. Play & Editierbarkeit nach inkrementeller Nav', async () => {
     const { TRACKER_ITEM_META_KEY } = await import('./participants.js')
     const { KR_FIRST_SLOT_KIND } = await import('./krMetaKeys.js')
 
@@ -177,24 +177,16 @@ describe('L.H.-Kästchen in der Heldenzeile (Switch + inkrementelle Nav)', () =>
     await flushPromises()
     await flushPromises()
 
-    // Initial auf ROUND_START_STEP_ID: hero-a steht auf SRA -> kein L.H.-Kästchen.
-    expect(
-      ul.querySelector('li[data-item-id="hero-a"] .init-col-lh .init-lh-counter')
-    ).toBeNull()
+    // Initial auf ROUND_START_STEP_ID: S.R.A. zeigt das Dauerfeld, aber readOnly.
+    const counterBefore = ul.querySelector(
+      'li[data-item-id="hero-a"] .init-col-lh .init-lh-counter'
+    )
+    expect(counterBefore, 'S.R.A.-Dauerfeld fehlt').not.toBeNull()
 
     // Inkrementelle Navigation auf hero-a (kein Full-Render!).
     combatState.currentItemId = 'hero-a'
     combatState.currentTurnSubStep = 'action'
     fireCombatChange()
-    await flushPromises()
-
-    // Pfeil-Klick: SRA -> L.H.
-    const nextBtn = ul.querySelector(
-      'li[data-item-id="hero-a"] .init-kr-primary-switch__btn:last-of-type'
-    )
-    expect(nextBtn).toBeInstanceOf(HTMLButtonElement)
-    nextBtn.click()
-    await flushPromises()
     await flushPromises()
 
     const counter = ul.querySelector(
@@ -207,10 +199,14 @@ describe('L.H.-Kästchen in der Heldenzeile (Switch + inkrementelle Nav)', () =>
       'li[data-item-id="hero-a"] .init-col-lh .init-lh-counter__action-btn--play'
     )
 
-    expect(counter, 'L.H.-Kästchen fehlt nach Pfeil-Wechsel').not.toBeNull()
+    expect(counter, 'S.R.A.-Dauerfeld fehlt nach Nav').not.toBeNull()
     expect(input).toBeInstanceOf(HTMLInputElement)
+    expect(input.value).toBe('1')
     expect(input.readOnly).toBe(false)
-    expect(playBtn, 'Play-Button am L.H.-Kästchen fehlt').not.toBeNull()
+    expect(playBtn, 'Play-Button am S.R.A.-Dauerfeld fehlt').not.toBeNull()
+    expect(
+      ul.querySelector('li[data-item-id="hero-a"] .init-kr-primary-switch')
+    ).toBeNull()
 
     teardown()
   })

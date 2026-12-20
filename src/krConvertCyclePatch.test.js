@@ -106,7 +106,7 @@ describe('krConvertCyclePatch', () => {
     expect(applied).toBe(false)
   })
 
-  it('ang→sra→lh mit leerer Primärladung (KR-Beginn)', async () => {
+  it('ang→sra→uo mit leerer Primärladung (KR-Beginn)', async () => {
     itemMetaRef.current = {
       [KR_FIRST_SLOT_KIND]: 'ang',
       [KR_ANG]: 1,
@@ -117,9 +117,9 @@ describe('krConvertCyclePatch', () => {
     expect(toSra?.applied).toBe(true)
     expect(itemMetaRef.current[KR_FIRST_SLOT_KIND]).toBe('sra')
 
-    const toLh = await patchKrStepPrimarySlotKind('hero-1', 'next')
-    expect(toLh?.applied).toBe(true)
-    expect(itemMetaRef.current[KR_FIRST_SLOT_KIND]).toBe('lh')
-    expect(itemMetaRef.current[KR_LH_ACTION]).toBe(1)
+    const toUo = await patchKrStepPrimarySlotKind('hero-1', 'next')
+    expect(toUo?.applied).toBe(true)
+    expect(itemMetaRef.current[KR_FIRST_SLOT_KIND]).toBe('uo')
+    expect(itemMetaRef.current[KR_ABW]).toBe(1)
   })
 })

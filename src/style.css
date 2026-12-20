@@ -4364,29 +4364,23 @@ select.init-row-extra-select {
   height: var(--init-obj-cell);
   position: relative;
   box-sizing: border-box;
-  display: grid;
-  grid-template-columns:
-    calc(
-      var(--init-primary-shell-w) - var(--init-obj-cell) -
-        var(--init-primary-switch-gap)
-    )
-    var(--init-obj-cell);
-  column-gap: var(--init-primary-switch-gap);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 4px;
   border: 0;
   overflow: visible;
   background: transparent;
 }
 
-/* Aktive L.H. am Mutterobjekt: Tauschpfeile ausgeblendet, Icon bleibt in
-   mittlerer Hauptspalte; die (leere) Switch-Spalte wird wegreserviert. */
+/* Tauschpfeile entfallen: Icon sitzt mittig in der Aktionszelle. */
 .init-kr-primary-shell--no-switch {
-  grid-template-columns:
-    calc(var(--init-primary-shell-w) - var(--init-obj-cell))
-    var(--init-obj-cell);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .init-kr-primary-shell--no-switch .init-kr-primary-main {
-  grid-column: 2 / 3;
+  margin: 0;
 }
 /* Die Switch-Spalte bleibt fuer den L.H.-Fall im DOM (damit sie nach Abbruch
    ohne Full-Remount wieder eingeblendet werden kann), wird hier aber versteckt. */

@@ -589,7 +589,7 @@ describe('patchKrCyclePrimarySlotKind mit motherEndBypass: voller 4-Kind-Zyklus'
       kind = cycleKrPrimarySlotKindRespectingLocks(kind, 'next', { iniLocked: false, uoAllowed: true })
       kinds.push(kind)
     }
-    expect(kinds).toEqual(['sra', 'lh', 'uo', 'ang'])
+    expect(kinds).toEqual(['sra', 'uo', 'ang', 'sra'])
   })
 })
 

@@ -58,8 +58,11 @@ describe('primaryKindSvgMarkup', () => {
     )
   })
 
-  it('lh enthält L.H.-Stern-Klasse', () => {
-    expect(primaryKindSvgMarkup('lh')).toContain('init-kr-primary-kind__svg--lh')
+  it('lh nutzt dasselbe Stern-Icon wie S.R.A.', () => {
+    expect(primaryKindSvgMarkup('lh')).toContain(
+      'init-kr-primary-kind__svg--sra'
+    )
+    expect(primaryKindSvgMarkup('lh')).toBe(primaryKindSvgMarkup('sra'))
   })
 
   it('uo enthält UO-Pfeil-Klasse', () => {
@@ -101,9 +104,9 @@ describe('primaryKindMapSymbol', () => {
     }
   })
 
-  it('lh ist Sanduhr (nicht mehr Stern wie sra)', () => {
-    expect(primaryKindMapSymbol('lh')).toBe('\u231B')
-    expect(primaryKindMapSymbol('lh')).not.toBe(primaryKindMapSymbol('sra'))
+  it('lh ist Stern wie S.R.A.', () => {
+    expect(primaryKindMapSymbol('lh')).toBe('\u2605')
+    expect(primaryKindMapSymbol('lh')).toBe(primaryKindMapSymbol('sra'))
   })
 
   it('uo ist ein gepunkteter Kreis (leer)', () => {

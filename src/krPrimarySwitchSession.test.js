@@ -26,7 +26,7 @@ describe('krPrimarySwitchSession', () => {
     clearKrPrimarySwitchSession(key)
   })
 
-  it('enqueueKrPrimarySwitchStep zyklisiert AN → A → L.H. → UO', () => {
+  it('enqueueKrPrimarySwitchStep zyklisiert AN → S.R.A. → UO', () => {
     expect(
       enqueueKrPrimarySwitchStep(key, 'next', {
         itemId,
@@ -44,7 +44,7 @@ describe('krPrimarySwitchSession', () => {
         baseMeta,
         canConvertToUo: true,
       })?.targetKind
-    ).toBe('lh')
+    ).toBe('uo')
     expect(
       enqueueKrPrimarySwitchStep(key, 'next', {
         itemId,
@@ -53,7 +53,7 @@ describe('krPrimarySwitchSession', () => {
         baseMeta,
         canConvertToUo: true,
       })?.targetKind
-    ).toBe('uo')
+    ).toBe('ang')
     expect(hasActiveKrPrimarySwitchSessions()).toBe(true)
   })
 
@@ -69,7 +69,7 @@ describe('krPrimarySwitchSession', () => {
     expect(hasActiveKrPrimarySwitchSessions()).toBe(true)
   })
 
-  it('überspringt UO bei prev von ang wenn canConvertToUo false (ang+prev → lh)', () => {
+  it('überspringt UO bei prev von ang wenn canConvertToUo false (ang+prev → sra)', () => {
     const step = enqueueKrPrimarySwitchStep(key, 'prev', {
       itemId,
       linkId: null,
@@ -77,7 +77,7 @@ describe('krPrimarySwitchSession', () => {
       baseMeta: { [KR_FIRST_SLOT_KIND]: 'ang' },
       canConvertToUo: false,
     })
-    expect(step?.targetKind).toBe('lh')
+    expect(step?.targetKind).toBe('sra')
   })
 
   it('plant über session.virtualKind statt frischem startKind bei pending dirs', () => {
@@ -97,7 +97,7 @@ describe('krPrimarySwitchSession', () => {
       canConvertToUo: true,
     })
 
-    expect(step?.targetKind).toBe('lh')
+    expect(step?.targetKind).toBe('uo')
   })
 
   it('iniLocked überspringt AN im Zyklus', () => {

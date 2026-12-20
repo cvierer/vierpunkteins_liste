@@ -13,9 +13,9 @@ import {
 } from './krCounters.js'
 
 describe('krPrimarySlotCycle', () => {
-  it('nextKrPrimarySlotKind cycles AN → A → L.H. → UO → AN', () => {
+  it('nextKrPrimarySlotKind cycles AN → S.R.A. → UO → AN', () => {
     expect(nextKrPrimarySlotKind('ang')).toBe('sra')
-    expect(nextKrPrimarySlotKind('sra')).toBe('lh')
+    expect(nextKrPrimarySlotKind('sra')).toBe('uo')
     expect(nextKrPrimarySlotKind('lh')).toBe('uo')
     expect(nextKrPrimarySlotKind('uo')).toBe('ang')
   })
@@ -23,8 +23,8 @@ describe('krPrimarySlotCycle', () => {
   it('prevKrPrimarySlotKind cycles rückwärts', () => {
     expect(prevKrPrimarySlotKind('ang')).toBe('uo')
     expect(prevKrPrimarySlotKind('sra')).toBe('ang')
-    expect(prevKrPrimarySlotKind('lh')).toBe('sra')
-    expect(prevKrPrimarySlotKind('uo')).toBe('lh')
+    expect(prevKrPrimarySlotKind('lh')).toBe('ang')
+    expect(prevKrPrimarySlotKind('uo')).toBe('sra')
   })
 
   it('cycleKrPrimarySlotKind überspringt ang bei iniLocked', () => {
@@ -38,7 +38,7 @@ describe('krPrimarySlotCycle', () => {
     ).toBe('ang')
     expect(
       cycleKrPrimarySlotKindRespectingLocks('ang', 'prev', { uoAllowed: false })
-    ).toBe('lh')
+    ).toBe('sra')
     expect(
       cycleKrPrimarySlotKindRespectingLocks('lh', 'next', { uoAllowed: true })
     ).toBe('uo')
@@ -77,19 +77,19 @@ describe('krPrimarySlotCycle', () => {
     ).toBe(false)
   })
 
-  it('Step-Zyklus aus frischem Stand: sra + next → lh (nicht No-Op)', () => {
+  it('Step-Zyklus aus frischem Stand: sra + next → uo (nicht No-Op)', () => {
     const prevKind = 'sra'
     const staleNext = 'sra'
     const freshNext = cycleKrPrimarySlotKind(prevKind, 'next', false)
     expect(staleNext).toBe(prevKind)
-    expect(freshNext).toBe('lh')
+    expect(freshNext).toBe('uo')
     expect(staleNext === prevKind).toBe(true)
     expect(freshNext !== prevKind).toBe(true)
   })
 
   it('advanceKrPrimarySlotKindSteps wendet mehrere Schritte an', () => {
-    expect(advanceKrPrimarySlotKindSteps('ang', 3, false)).toBe('uo')
-    expect(advanceKrPrimarySlotKindSteps('uo', -1, false)).toBe('lh')
+    expect(advanceKrPrimarySlotKindSteps('ang', 2, false)).toBe('uo')
+    expect(advanceKrPrimarySlotKindSteps('uo', -1, false)).toBe('sra')
     expect(advanceKrPrimarySlotKindSteps('ang', 1, true)).toBe('sra')
   })
 })

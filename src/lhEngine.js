@@ -22,10 +22,22 @@ import { canEditSceneItem } from './editAccess.js'
 import { TRACKER_ITEM_META_KEY } from './participants.js'
 import { getActionStamps, getCombat } from './combatRoom.js'
 import {
+  chargeValueFromMarks,
+  marksFromChargeValue,
+  normalizeKrDigit,
+} from './krDigit.js'
+import {
   clearKrLhStampsForItem,
+  KR_FIRST_SLOT_KIND,
+  KR_LH_ACTION,
+  KR_LH_SECOND,
+  KR_LH_VOID_BY_TRANSFER,
   KR_MOTHER_PRIMARY_USED_THIS_ROUND,
+  KR_PRIMARY_LADUNG,
+  KR_SRA,
   normalizeHeroKrStateAfterLhEnd,
   patchZaoSlot,
+  readKrFirstSlotKind,
 } from './krCounters.js'
 import {
   hookIniForLink,
@@ -159,6 +171,16 @@ export async function startOrCancelLh(itemId, text, opts) {
         normalizeHeroKrStateAfterLhEnd(m, { forcePrimaryReset: true })
       } else {
         migrateLegacyLhFields(m)
+        // S.R.A. mit Dauer > 1 läuft intern als L.H.; Dauer 1 bleibt S.R.A.
+        if (n > 1 && readKrFirstSlotKind(m) === 'sra') {
+          const oldMarks = marksFromChargeValue(normalizeKrDigit(m[KR_SRA]))
+          m[KR_SRA] = 1
+          m[KR_FIRST_SLOT_KIND] = 'lh'
+          m[KR_LH_ACTION] = chargeValueFromMarks(oldMarks)
+          m[KR_LH_SECOND] = 0
+          delete m[KR_LH_VOID_BY_TRANSFER]
+          m[KR_PRIMARY_LADUNG] = m[KR_LH_ACTION]
+        }
         m[LH_MAX] = n
         m[LH_REM] = n
         m[LH_KR_FIRED_ROUND] = round

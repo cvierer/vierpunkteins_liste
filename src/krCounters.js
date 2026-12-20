@@ -807,24 +807,30 @@ export async function patchKrFirstSlotKind(itemId, kind, opts = {}) {
   return true
 }
 
+/** Laufende L.H. zählt im UI-Zyklus als S.R.A. (Dauer > 1). */
+function cycleAnchorKind(k) {
+  return k === 'lh' ? 'sra' : k
+}
+
 /** @param {'ang' | 'sra' | 'lh' | 'uo'} k */
 export function nextKrPrimarySlotKind(k) {
-  if (k === 'ang') return 'sra'
-  if (k === 'sra') return 'lh'
-  if (k === 'lh') return 'uo'
+  const cur = cycleAnchorKind(k)
+  if (cur === 'ang') return 'sra'
+  if (cur === 'sra') return 'uo'
   return 'ang'
 }
 
 /** @param {'ang' | 'sra' | 'lh' | 'uo'} k */
 export function prevKrPrimarySlotKind(k) {
-  if (k === 'ang') return 'uo'
-  if (k === 'sra') return 'ang'
-  if (k === 'lh') return 'sra'
-  return 'lh'
+  const cur = cycleAnchorKind(k)
+  if (cur === 'ang') return 'uo'
+  if (cur === 'sra') return 'ang'
+  return 'sra'
 }
 
 /**
- * Zyklus der Mutter-/ZAO-Primäraktion (AN → A → L.H. → UO → AN …).
+ * Zyklus der Mutter-/ZAO-Primäraktion (AN → S.R.A. → UO → AN …).
+ * Gespeicherte L.H. (`lh`) gilt als S.R.A. mit Dauer > 1.
  *
  * @param {'ang' | 'sra' | 'lh' | 'uo'} k
  * @param {'next' | 'prev'} dir
@@ -1039,7 +1045,18 @@ export async function patchKrCyclePrimarySlotKind(itemId, nextKind, opts = {}) {
     }
 
     if (nextKind === 'uo') {
-      return patchKrTransferZaoPrimaryToAbw(itemId, linkId)
+      const transferred = await patchKrTransferZaoPrimaryToAbw(itemId, linkId)
+      if (transferred) return true
+      const slotNow = readZaoSlot(meta, linkId)
+      if (slotNow && slotNow.marks !== 1) {
+        return patchZaoSlot(
+          itemId,
+          linkId,
+          { kind: 'uo', marks: 0 },
+          { skipFetch: true }
+        )
+      }
+      return false
     }
     if (prev === 'uo') {
       return patchKrTransferAbwToZaoPrimary(itemId, linkId, nextKind)
@@ -1053,6 +1070,20 @@ export async function patchKrCyclePrimarySlotKind(itemId, nextKind, opts = {}) {
   if (nextKind === 'uo') {
     const transferred = await patchKrTransferPrimaryToAbw(itemId)
     if (transferred) return true
+    // Verbrauchte/leere Primärladung: Icon trotzdem auf leer schalten,
+    // ohne ein zusätzliches Schild gutzuschreiben.
+    const freshItems = await OBR.scene.items.getItems([itemId])
+    const freshMeta = freshItems?.[0]?.metadata?.[TRACKER_ITEM_META_KEY]
+    if (freshMeta && !motherHasTransferablePrimaryCharge(freshMeta)) {
+      await OBR.scene.items.updateItems([itemId], (drafts) => {
+        for (const d of drafts) {
+          const m = d.metadata[TRACKER_ITEM_META_KEY]
+          if (!m) continue
+          m[KR_FIRST_SLOT_KIND] = 'uo'
+        }
+      })
+      return true
+    }
     return false
   }
   if (prev === 'uo') {

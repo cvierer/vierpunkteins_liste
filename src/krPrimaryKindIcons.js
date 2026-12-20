@@ -46,7 +46,7 @@ export const SVG_ABW_SHIELD_DARK = `<svg class="init-kr-abw-shield__svg init-kr-
 export const KIND_LABEL = Object.freeze({
   ang: 'Angriff',
   sra: 'S.R.A.',
-  lh: 'L.H.',
+  lh: 'S.R.A.',
   uo: 'Umwandel-Obj.',
   par: 'Abwehr',
 })
@@ -86,8 +86,7 @@ export function resolvePrimaryKindForNav(meta, phaseLinkId) {
  * @param {'ang' | 'sra' | 'lh' | 'uo' | 'par' | string} kind
  */
 export function primaryKindSvgMarkup(kind) {
-  if (kind === 'sra') return SVG_PRIMARY_ACTION
-  if (kind === 'lh') return SVG_PRIMARY_LH_STAR
+  if (kind === 'sra' || kind === 'lh') return SVG_PRIMARY_ACTION
   if (kind === 'uo') return SVG_UO_INNER
   if (kind === 'par') return SVG_ABW_SHIELD_DARK
   return SVG_PRIMARY_ATTACK
@@ -101,11 +100,11 @@ export function primaryKindSvgDataUrl(kind) {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`
 }
 
-/** Angriff: Dolch-Emoji (U+1F5E1); L.H.: Sanduhr (U+231B) statt Stern. */
+/** Angriff: Dolch-Emoji (U+1F5E1); S.R.A. und L.H.: Stern. */
 const KIND_MAP_SYMBOL = Object.freeze({
   ang: '\u{1F5E1}',
   sra: '\u2605',
-  lh: '\u231B',
+  lh: '\u2605',
   uo: '\u25CC',
   par: '\u26e8',
 })
@@ -127,7 +126,7 @@ const DEFAULT_MAP_FONT_SIZE = 26
 const KIND_MAP_STYLE = Object.freeze({
   ang: { fillColor: '#ffffff', backgroundColor: '#6d0718', backgroundOpacity: 0.9 },
   sra: { fillColor: '#fffde7', backgroundColor: '#ef6c00', backgroundOpacity: 0.9 },
-  lh: { fillColor: '#fffde7', backgroundColor: '#1f6b4a', backgroundOpacity: 0.9 },
+  lh: { fillColor: '#fffde7', backgroundColor: '#ef6c00', backgroundOpacity: 0.9 },
   uo: { fillColor: '#ffffff', backgroundColor: '#616161', backgroundOpacity: 0.9 },
   par: { fillColor: '#e0e0e0', backgroundColor: '#263238', backgroundOpacity: 0.9 },
 })
