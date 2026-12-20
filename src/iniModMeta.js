@@ -2367,6 +2367,9 @@ export function mountHeroExpandBlock(
   derivedHeadTxt.title = DERIVED_RECALC_EXPLAIN
   derivedHeadTxt.setAttribute('aria-description', DERIVED_RECALC_EXPLAIN)
   derivedHeadLab.append(derivedHeadChk, derivedHeadTxt)
+  derivedHeadChk.addEventListener('change', () => {
+    syncModPopDerivedFieldSelects()
+  })
 
   modPopHeadTop.append(
     modPopHeadMod,
@@ -2546,8 +2549,51 @@ export function mountHeroExpandBlock(
   /** Dauerhafte Kopf-Checkbox „Werte ableiten“ (nicht bei close nullen). */
   const modPopDerivedRecalcChk = derivedHeadChk
 
+  const syncModPopDerivedFieldSelects = () => {
+    for (const sel of modPop.querySelectorAll(
+      'select.init-hero-ex__mod-pop__sel'
+    )) {
+      if (!(sel instanceof HTMLSelectElement)) continue
+      const row = sel.closest('.init-hero-ex__mod-pop__field-row')
+      const current =
+        (row instanceof HTMLElement && row.dataset.modField) || sel.value
+      const deriveOn = modPopDerivedRecalcChk.checked === true
+      const allowField = (f) =>
+        !deriveOn || !DERIVED_RECALC_FIELDS.includes(/** @type {any} */ (f))
+      sel.replaceChildren()
+      const opt0 = document.createElement('option')
+      opt0.value = ''
+      opt0.textContent = 'Feld\u2026'
+      sel.appendChild(opt0)
+      const mkOptGroup = (label, fieldIds) => {
+        const og = document.createElement('optgroup')
+        og.label = label
+        for (const f of fieldIds) {
+          if (!allowField(f)) continue
+          const o = document.createElement('option')
+          o.value = f
+          o.textContent = MOD_FIELD_LABEL[f] || f
+          og.appendChild(o)
+        }
+        if (og.childElementCount > 0) sel.appendChild(og)
+      }
+      mkOptGroup('Werte', modFieldsWerte)
+      mkOptGroup('Eigenschaften', modFieldsEigenschaften)
+      mkOptGroup('R\u00FCstung', [...HIT_ZONE_MOD_FIELD_IDS])
+      const next =
+        current &&
+        MOD_FIELDS.includes(/** @type {any} */ (current)) &&
+        allowField(current)
+          ? current
+          : ''
+      sel.value = next
+      if (row instanceof HTMLElement) row.dataset.modField = next
+    }
+  }
+
   const setModPopDerivedRecalcChecked = (on) => {
     modPopDerivedRecalcChk.checked = !!on
+    syncModPopDerivedFieldSelects()
   }
 
   const detachModPopoverDismissHandlers = () => {
@@ -2601,31 +2647,45 @@ export function mountHeroExpandBlock(
     inner.className = 'init-hero-ex__mod-pop__field-row-inner'
 
     const pillSlot = document.createElement('div')
-    pillSlot.className =
-      'init-hero-ex__mod-pop__pill-slot init-hero-ex__mod-pop__pill-slot--half'
+    pillSlot.className = 'init-hero-ex__mod-pop__pill-slot'
 
     const sel = document.createElement('select')
     sel.className =
       'init-hero-ex__mod-pop__sel init-hero-ex__mod-pop__sel--uniform'
     sel.setAttribute('aria-label', 'Mod-Ziel-Feld')
-    const opt0 = document.createElement('option')
-    opt0.value = ''
-    opt0.textContent = 'Feld\u2026'
-    sel.appendChild(opt0)
-    const mkOptGroup = (label, fieldIds) => {
-      const og = document.createElement('optgroup')
-      og.label = label
-      for (const f of fieldIds) {
-        const o = document.createElement('option')
-        o.value = f
-        o.textContent = MOD_FIELD_LABEL[f] || f
-        og.appendChild(o)
+    const fillFieldSelect = (selected) => {
+      const deriveOn = modPopDerivedRecalcChk.checked === true
+      const allowField = (f) =>
+        !deriveOn || !DERIVED_RECALC_FIELDS.includes(/** @type {any} */ (f))
+      sel.replaceChildren()
+      const opt0 = document.createElement('option')
+      opt0.value = ''
+      opt0.textContent = 'Feld\u2026'
+      sel.appendChild(opt0)
+      const mkOptGroup = (label, fieldIds) => {
+        const og = document.createElement('optgroup')
+        og.label = label
+        for (const f of fieldIds) {
+          if (!allowField(f)) continue
+          const o = document.createElement('option')
+          o.value = f
+          o.textContent = MOD_FIELD_LABEL[f] || f
+          og.appendChild(o)
+        }
+        if (og.childElementCount > 0) sel.appendChild(og)
       }
-      if (og.childElementCount > 0) sel.appendChild(og)
+      mkOptGroup('Werte', modFieldsWerte)
+      mkOptGroup('Eigenschaften', modFieldsEigenschaften)
+      mkOptGroup('R\u00FCstung', [...HIT_ZONE_MOD_FIELD_IDS])
+      const next =
+        selected &&
+        MOD_FIELDS.includes(/** @type {any} */ (selected)) &&
+        allowField(selected)
+          ? selected
+          : ''
+      sel.value = next
+      row.dataset.modField = next
     }
-    mkOptGroup('Werte', modFieldsWerte)
-    mkOptGroup('Eigenschaften', modFieldsEigenschaften)
-    mkOptGroup('R\u00FCstung', [...HIT_ZONE_MOD_FIELD_IDS])
     const preField =
       prefillMod &&
       typeof prefillMod.field === 'string' &&
@@ -2637,15 +2697,11 @@ export function mountHeroExpandBlock(
       (initialField && MOD_FIELDS.includes(/** @type {any} */ (initialField))
         ? initialField
         : null)
-    if (pickField) {
-      sel.value = pickField
-      row.dataset.modField = pickField
-    } else {
-      row.dataset.modField = ''
-    }
+    fillFieldSelect(pickField)
     sel.addEventListener('change', () => {
       row.dataset.modField = sel.value
     })
+    sel.dataset.modPopFieldSel = '1'
     pillSlot.appendChild(sel)
 
     const modPopDeltaWrap = document.createElement('label')
@@ -2901,9 +2957,9 @@ export function mountHeroExpandBlock(
     syncModPopChipColorUi()
     modPopRowSeq = 0
     modPopRowsWrap.replaceChildren()
+    setModPopDerivedRecalcChecked(false)
     const first = createModValueRow(field)
     modPopRowsWrap.append(first.row, createAddRow())
-    setModPopDerivedRecalcChecked(false)
     const atT = modFieldTargets.at
     const layoutCell = atT?.cell ?? t.cell
     positionModPopover(layoutCell)

@@ -9313,6 +9313,12 @@ select.init-row-extra-select {
   min-width: calc(1.975rem * var(--init-ui-scale));
 }
 
+/* Feldwahl: gewähltes Kürzel (z. B. AT) muss im geschlossenen Kästchen lesbar bleiben. */
+.init-hero-ex__mod-pop__field-row .init-hero-ex__mod-pop__pill-slot {
+  width: calc(3.95rem * var(--init-ui-scale));
+  min-width: calc(3.95rem * var(--init-ui-scale));
+}
+
 .init-hero-ex__mod-pop__pill {
   display: inline-flex;
   align-items: center;
@@ -9332,13 +9338,15 @@ select.init-row-extra-select {
 }
 
 .init-hero-ex__mod-pop__sel {
-  height: calc(0.72rem * var(--init-ui-scale));
-  padding: 0 calc(1.05rem * var(--init-ui-scale)) 0 calc(0.1rem * var(--init-ui-scale));
+  height: calc(0.92rem * var(--init-ui-scale));
+  min-height: calc(0.92rem * var(--init-ui-scale));
+  padding: 0 calc(1.05rem * var(--init-ui-scale)) 0 calc(0.14rem * var(--init-ui-scale));
   border-radius: var(--init-hero-box-radius);
   border: 1px solid rgba(var(--rgb-umber), 0.45);
   background: #fff;
   font-family: var(--font-body);
-  font-size: calc(0.48rem * var(--init-ui-scale));
+  font-size: calc(0.52rem * var(--init-ui-scale));
+  line-height: 1.15;
   font-weight: 600;
   color: #121212;
   appearance: auto;

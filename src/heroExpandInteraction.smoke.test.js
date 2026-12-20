@@ -374,6 +374,47 @@ describe('mountHeroExpandBlock – interaktives Verhalten', () => {
     expect(
       pop.querySelectorAll('.init-hero-ex__mod-pop__rows > *').length
     ).toBeGreaterThan(0)
+    const fieldSel = pop.querySelector('select.init-hero-ex__mod-pop__sel')
+    expect(fieldSel).toBeInstanceOf(HTMLSelectElement)
+    expect(fieldSel.value).toBe('at')
+    expect(fieldSel.selectedOptions[0]?.textContent).toBe('AT')
+    expect(
+      fieldSel.closest('.init-hero-ex__mod-pop__pill-slot')?.classList.contains(
+        'init-hero-ex__mod-pop__pill-slot--half'
+      )
+    ).toBe(false)
+  })
+
+  it('blendet abgeleitete Felder aus, wenn Werte ableiten aktiv ist', () => {
+    const itemId = 'mod-derive-1'
+    const container = mountEdit(itemId)
+    const modBtn = container.querySelector('.init-hero-ex__mod-toggle')
+    expect(modBtn).toBeInstanceOf(HTMLButtonElement)
+    modBtn.click()
+
+    const atCell = container.querySelector(`#hero-ex-${itemId}-at`)?.closest(
+      '.init-hero-ex__mod-anchor'
+    )
+    expect(atCell).toBeInstanceOf(HTMLElement)
+    atCell.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+
+    const pop = container.querySelector('.init-hero-ex__mod-pop')
+    expect(pop.style.display).not.toBe('none')
+    const fieldSel = pop.querySelector('select.init-hero-ex__mod-pop__sel')
+    expect(fieldSel).toBeInstanceOf(HTMLSelectElement)
+    expect(fieldSel.value).toBe('at')
+
+    const deriveChk = pop.querySelector('.init-hero-ex__mod-pop__derived-chk')
+    expect(deriveChk).toBeInstanceOf(HTMLInputElement)
+    deriveChk.checked = true
+    deriveChk.dispatchEvent(new Event('change', { bubbles: true }))
+
+    const values = Array.from(fieldSel.options).map((o) => o.value)
+    expect(values).toContain('mu')
+    expect(values).not.toContain('at')
+    expect(values).not.toContain('pa')
+    expect(values).not.toContain('ib')
+    expect(fieldSel.value).toBe('')
   })
 
   it('aktiviert den SP/TZ-Undo-Button nach einer TP-Aenderung + Commit (Blur)', () => {
