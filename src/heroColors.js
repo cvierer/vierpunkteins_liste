@@ -16,9 +16,15 @@ const HERO_PALETTE = [
   '#8b5cf6',
   '#d946ef',
   '#ec4899',
-  '#57534e',
-  '#1e293b',
+  '#a0522d',
+  '#1e3a8a',
 ]
+
+/** Alte, zu schwache Palettenfarben → kraeftigere Nachfolger. */
+const LEGACY_HERO_COLOR_MAP = Object.freeze({
+  '#57534e': '#a0522d',
+  '#1e293b': '#1e3a8a',
+})
 
 /** @type {string[][]} Eine Reihe für die Farbauswahl in den Einstellungen. */
 export const HERO_PALETTE_ROWS = [HERO_PALETTE]
@@ -40,7 +46,9 @@ export function pickRandomHeroColor() {
 export function readHeroBgColor(meta) {
   const v = meta?.[HERO_BG_COLOR]
   if (typeof v !== 'string') return null
-  return /^#[0-9a-fA-F]{6}$/.test(v) ? v : null
+  if (!/^#[0-9a-fA-F]{6}$/.test(v)) return null
+  const key = v.toLowerCase()
+  return LEGACY_HERO_COLOR_MAP[key] ?? v
 }
 
 /**

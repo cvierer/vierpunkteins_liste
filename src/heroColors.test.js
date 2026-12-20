@@ -24,6 +24,10 @@ describe('HERO_PALETTE_ROWS', () => {
       expect(c).toMatch(/^#[0-9a-fA-F]{6}$/)
     }
   })
+
+  it('setzt rechts kraeftiges Braun und Schwarzblau', () => {
+    expect(HERO_PALETTE_ROWS[0].slice(-2)).toEqual(['#a0522d', '#1e3a8a'])
+  })
 })
 
 describe('pickRandomHeroColor', () => {
@@ -40,6 +44,11 @@ describe('pickRandomHeroColor', () => {
 describe('readHeroBgColor', () => {
   it('liest gültige Hex-Werte aus Meta', () => {
     expect(readHeroBgColor({ [HERO_BG_COLOR]: '#aabbcc' })).toBe('#aabbcc')
+  })
+
+  it('ersetzt die alten schwachen Braun- und Schwarzblau-Toene', () => {
+    expect(readHeroBgColor({ [HERO_BG_COLOR]: '#57534e' })).toBe('#a0522d')
+    expect(readHeroBgColor({ [HERO_BG_COLOR]: '#1e293b' })).toBe('#1e3a8a')
   })
 
   it('liefert null bei ungültigen oder fehlenden Werten', () => {
