@@ -106,8 +106,8 @@ describe('ringDiameter', () => {
 
 describe('markerOutsideOffset', () => {
   it('zeichnet das Blickrichtungs-Dreieck groesser', () => {
-    expect(MARKER_W).toBe(36)
-    expect(MARKER_H).toBe(45)
+    expect(MARKER_W).toBe(54)
+    expect(MARKER_H).toBe(68)
   })
 
   it('addiert Stroke, halbe Dreieck-Hoehe und Luft', () => {

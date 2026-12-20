@@ -14,8 +14,8 @@ import {
 const ORIENTATION_ID_PREFIX = 'vierpunkteins/hero-orientation/'
 export const ORIENTATION_RING_COLOR_FALLBACK = '#9e9e9e'
 
-export const MARKER_W = 36
-export const MARKER_H = 45
+export const MARKER_W = 54
+export const MARKER_H = 68
 const RING_DIAMETER_PAD = 1.04
 const RING_STROKE_WIDTH = 6
 /** Abstand Dreieck-Mitte zum aeusseren Ringrand (px). */
