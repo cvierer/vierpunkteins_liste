@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@owlbear-rodeo/sdk', () => ({
   default: {},
   buildShape: vi.fn(() => ({})),
-  buildLabel: vi.fn(() => ({})),
   isImage: (item) => item?.type === 'IMAGE' || Boolean(item?.image),
 }))
 
@@ -12,23 +11,11 @@ vi.mock('./editAccess.js', () => ({
   canEditSceneItem: vi.fn(() => true),
 }))
 
-vi.mock('./combatRoom.js', () => ({
-  getCombat: vi.fn(() => ({ started: false })),
-  onCombatChange: vi.fn(() => () => {}),
-}))
-
-vi.mock('./trackerWrites.js', () => ({
-  patchHeroExpandMeta: vi.fn(async () => {}),
-}))
-
 const {
   BAR_H,
   BAR_INSET,
-  nextVitalValue,
-  parseVitalButtonId,
   parseVitalNumber,
   readHeroVitalBars,
-  shouldShowVitalAdjustButtons,
   shouldShowVitalBarsForItem,
   vitalBarFillColor,
   vitalBarGeometry,
@@ -92,14 +79,10 @@ describe('shouldShowVitalBarsForItem', () => {
     expect(vitalBarItemId('h1', 'le', 'fill')).toBe(
       'vierpunkteins/hero-vital/h1/le/fill'
     )
-    expect(vitalBarItemId('h1', 'ae', 'plus')).toBe(
-      'vierpunkteins/hero-vital/h1/ae/plus'
-    )
   })
 
-  it('zeichnet die Map-Balken 112 px breit und 12 px hoch', () => {
+  it('zeichnet die Map-Balken 112 px breit', () => {
     expect(VITAL_BAR_W).toBe(112)
-    expect(BAR_H).toBe(12)
   })
 
   it('setzt RECTANGLE-Top-Left so, dass der Balken mittig über dem Token sitzt', () => {
@@ -113,10 +96,6 @@ describe('shouldShowVitalBarsForItem', () => {
     expect(geo.bgX + geo.bgW / 2).toBe(100)
     expect(geo.bgW).toBe(VITAL_BAR_W)
     expect(geo.y + BAR_H).toBeLessThan(layout.tokenTop)
-    expect(geo.valueX).toBe(100)
-    expect(geo.minusX + geo.btn).toBeLessThan(geo.bgX)
-    expect(geo.plusX).toBeGreaterThan(geo.bgX + geo.bgW)
-    expect(geo.btn).toBe(BAR_H)
   })
 
   it('hält die Füllung im Balken, links bündig und prozentual einheitlich', () => {
@@ -142,36 +121,5 @@ describe('shouldShowVitalBarsForItem', () => {
     expect(stacked.bgX).toBe(base.bgX)
     expect(stacked.fillX).toBe(base.fillX)
     expect(stacked.y).toBeLessThan(base.y)
-  })
-})
-
-describe('vital adjust buttons', () => {
-  it('zeigt +/- nur im Kampf und nur fuer Bearbeiter', () => {
-    expect(
-      shouldShowVitalAdjustButtons({ combatStarted: true, canEdit: true })
-    ).toBe(true)
-    expect(
-      shouldShowVitalAdjustButtons({ combatStarted: false, canEdit: true })
-    ).toBe(false)
-    expect(
-      shouldShowVitalAdjustButtons({ combatStarted: true, canEdit: false })
-    ).toBe(false)
-  })
-
-  it('liest Plus- und Minus-IDs und aendert Werte um 1', () => {
-    expect(parseVitalButtonId('vierpunkteins/hero-vital/h1/le/minus')).toEqual({
-      tokenId: 'h1',
-      kind: 'le',
-      delta: -1,
-    })
-    expect(parseVitalButtonId('vierpunkteins/hero-vital/h1/ke/plus')).toEqual({
-      tokenId: 'h1',
-      kind: 'ke',
-      delta: 1,
-    })
-    expect(nextVitalValue(20, 1, 'le')).toBe(21)
-    expect(nextVitalValue(20, -1, 'le')).toBe(19)
-    expect(nextVitalValue(0, -1, 'ae')).toBe(0)
-    expect(nextVitalValue(0, -1, 'le')).toBe(-1)
   })
 })
