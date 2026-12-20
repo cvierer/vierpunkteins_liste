@@ -127,6 +127,16 @@ describe('GM-Kartenauswahl springt zur Heldenzeile', () => {
       ul.querySelector('li[data-item-id="hero-b"].init-row--extras-open')
     ).toBeNull()
 
+    const expandA = ul.querySelector(
+      'li[data-item-id="hero-a"] .init-row-expand-toggle'
+    )
+    expect(expandA).toBeInstanceOf(HTMLButtonElement)
+    expandA.click()
+    await flushPromises()
+    expect(
+      ul.querySelector('li[data-item-id="hero-a"].init-row--extras-open')
+    ).not.toBeNull()
+
     obr.setSelection(['hero-b'])
     for (const fn of obr.playerListeners) fn()
     await flushPromises()
@@ -138,6 +148,12 @@ describe('GM-Kartenauswahl springt zur Heldenzeile', () => {
     const panel = row.querySelector('.init-row-extra-panel')
     expect(panel).toBeInstanceOf(HTMLElement)
     expect(panel.hidden).toBe(false)
+
+    const rowA = ul.querySelector('li[data-item-id="hero-a"]')
+    expect(rowA).toBeInstanceOf(HTMLElement)
+    expect(rowA.classList.contains('init-row--extras-open')).toBe(false)
+    const panelA = rowA.querySelector('.init-row-extra-panel')
+    if (panelA) expect(panelA.hidden).toBe(true)
 
     teardown()
   })

@@ -4268,6 +4268,9 @@ export function setupInitiativeList(element, { onListChange } = {}) {
 
   const applyGmSelectionFocus = (heroId) => {
     pendingGmSelectionFocusId = heroId
+    for (const openId of [...expandedPlayerExtrasIds]) {
+      if (openId !== heroId) setPlayerExtrasPanelOpen(openId, false)
+    }
     expandedPlayerExtrasIds.add(heroId)
     setPlayerExtrasPanelOpen(heroId, true)
     scrollGmSelectionFocusRow()
