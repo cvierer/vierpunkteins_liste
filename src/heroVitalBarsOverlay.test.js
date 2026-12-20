@@ -81,6 +81,10 @@ describe('shouldShowVitalBarsForItem', () => {
     )
   })
 
+  it('zeichnet die Map-Balken 112 px breit', () => {
+    expect(VITAL_BAR_W).toBe(112)
+  })
+
   it('setzt RECTANGLE-Top-Left so, dass der Balken mittig über dem Token sitzt', () => {
     const layout = {
       center: { x: 100, y: 200 },

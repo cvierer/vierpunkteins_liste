@@ -22,7 +22,7 @@ import {
 } from './participants.js'
 
 export const VITAL_BAR_ID_PREFIX = 'vierpunkteins/hero-vital/'
-export const VITAL_BAR_W = 56
+export const VITAL_BAR_W = 112
 export const BAR_H = 6
 const BAR_GAP = 2
 const BAR_ABOVE = 5
