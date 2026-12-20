@@ -290,11 +290,13 @@ describe('mountHeroExpandBlock – interaktives Verhalten', () => {
         new FocusEvent('blur', { bubbles: true, relatedTarget: other })
       )
       other.focus()
-      await vi.advanceTimersByTimeAsync(60)
+      expect(inp.value, `${suf} input`).toBe(next)
+      await vi.advanceTimersByTimeAsync(400)
       let written =
         obr.items[0]?.metadata?.['vierpunkteins_kampf.tracker/metadata']
-      for (let i = 0; i < 80 && written?.[key] !== next; i++) {
+      for (let i = 0; i < 40 && written?.[key] !== next; i++) {
         await Promise.resolve()
+        await vi.advanceTimersByTimeAsync(20)
         written =
           obr.items[0]?.metadata?.['vierpunkteins_kampf.tracker/metadata']
       }
